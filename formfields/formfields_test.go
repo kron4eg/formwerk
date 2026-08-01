@@ -137,7 +137,15 @@ func TestTextField(t *testing.T) {
 		f := field("username", "text")
 		f.Attrs = nil
 		html := renderToString(t, TextField(f))
-		assert.NotContains(t, html, "fs.Attrs")
+		assert.NotContains(t, html, "data-custom")
+	})
+
+	t.Run("custom_attrs", func(t *testing.T) {
+		f := field("username", "text")
+		f.Attrs = map[string]any{"data-test": "value", "data-role": "input"}
+		html := renderToString(t, TextField(f))
+		assert.Contains(t, html, `data-test="value"`)
+		assert.Contains(t, html, `data-role="input"`)
 	})
 }
 
@@ -595,7 +603,15 @@ func TestHiddenField(t *testing.T) {
 		f.Value = "token"
 		f.Attrs = nil
 		html := renderToString(t, HiddenField(f))
-		assert.NotContains(t, html, "fs.Attrs")
+		assert.NotContains(t, html, "data-custom")
+	})
+
+	t.Run("custom_attrs", func(t *testing.T) {
+		f := field("csrf", "hidden")
+		f.Value = "token"
+		f.Attrs = map[string]any{"data-request-id": "abc123"}
+		html := renderToString(t, HiddenField(f))
+		assert.Contains(t, html, `data-request-id="abc123"`)
 	})
 }
 
@@ -607,12 +623,13 @@ func TestErrorSummary(t *testing.T) {
 	t.Run("unsubmitted", func(t *testing.T) {
 		fs := formwerk.NewFieldSet[errorSummaryForm]()
 		html := renderToString(t, ErrorSummary(fs))
-		assert.NotEmpty(t, html)
-		assert.Contains(t, html, `<div class="form-errors"`)
+		assert.Empty(t, html)
 	})
 
 	t.Run("with_errors", func(t *testing.T) {
 		fs := formwerk.NewFieldSet[errorSummaryForm]()
+		fs.Add(formwerk.Field{Name: "name", Type: "text"})
+		_ = fs.SetData(url.Values{"name": {"test"}})
 		fs.AddFormError("Something went wrong")
 		html := renderToString(t, ErrorSummary(fs))
 		assert.Contains(t, html, `<div class="form-errors" role="alert">`)
@@ -621,6 +638,8 @@ func TestErrorSummary(t *testing.T) {
 
 	t.Run("multiple_errors", func(t *testing.T) {
 		fs := formwerk.NewFieldSet[errorSummaryForm]()
+		fs.Add(formwerk.Field{Name: "name", Type: "text"})
+		_ = fs.SetData(url.Values{"name": {"test"}})
 		fs.AddFormError("First error")
 		fs.AddFormError("Second error")
 		html := renderToString(t, ErrorSummary(fs))
@@ -630,6 +649,8 @@ func TestErrorSummary(t *testing.T) {
 
 	t.Run("structure", func(t *testing.T) {
 		fs := formwerk.NewFieldSet[errorSummaryForm]()
+		fs.Add(formwerk.Field{Name: "name", Type: "text"})
+		_ = fs.SetData(url.Values{"name": {"test"}})
 		fs.AddFormError("An error occurred")
 		html := renderToString(t, ErrorSummary(fs))
 		assert.Contains(t, html, `<p>Please fix the following errors:</p>`)
