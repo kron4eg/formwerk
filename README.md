@@ -140,16 +140,107 @@ When validation fails, errors are mapped to individual fields with human-readabl
 
 ## File uploads
 
-Adding a field with `Type == "file"` automatically sets the form encoding to `multipart/form-data`.
+Adding a file field automatically sets `fs.Encoding()` to `"multipart/form-data"`. Use `ParseMultipartForm` on the request
+and call `SetMultipartData` to decode regular form values, populate file headers, and copy uploaded filenames into the
+decoded struct (string fields for a single file, `[]string` for multiple).
+
+### Single file
 
 ```go
 type UploadForm struct {
+	Name   string `form:"name"   field:"type=text,label=Name"     validate:"required"`
 	Avatar string `form:"avatar" field:"type=file,accept=.png,.jpg" validate:"required"`
-	Resume string `form:"resume" field:"type=file,accept=.pdf"`
+}
+
+func uploadHandler(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10 MB
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	fs := formwerk.NewFieldSet[UploadForm]()
+	fs.Add(formwerk.Field{Name: "name", Type: "text"})
+	fs.Add(formwerk.Field{Name: "avatar", Type: "file", Accept: ".png,.jpg"})
+
+	err := fs.SetMultipartData(r.MultipartForm)
+	if err != nil {
+		fmt.Fprintf(w, "error: %v", err)
+		return
+	}
+
+	if fs.Valid() {
+		// fs.Form.Name = "John"
+		// fs.Form.Avatar = "photo.jpg"
+		// avatarField, _ := fs.Field("avatar")
+		// avatarField.FileHeaders[0].Open() to read the file
+		fmt.Fprintf(w, "Uploaded: %s (%s)", fs.Form.Avatar, fs.Form.Name)
+		return
+	}
+
+	// render form with errors
+	for _, field := range fs.Fields() {
+		fmt.Fprintf(w, "%s: %v\n", field.Name, field.Errors)
+	}
 }
 ```
 
-Check `fs.Encoding()` in your template to set the correct `enctype`.
+### Multiple files
+
+```go
+type GalleryForm struct {
+	Title string   `form:"title"  field:"type=text,label=Title"    validate:"required"`
+	Files []string `form:"photos" field:"type=file,multiple,accept=image/*"`
+}
+
+func galleryHandler(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseMultipartForm(32 << 20); err != nil { // 32 MB
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	fs := formwerk.NewFieldSet[GalleryForm]()
+	fs.Add(formwerk.Field{Name: "title", Type: "text"})
+	fs.Add(formwerk.Field{Name: "photos", Type: "file", Multiple: true, Accept: "image/*"})
+
+	err := fs.SetMultipartData(r.MultipartForm)
+	if err != nil {
+		fmt.Fprintf(w, "error: %v", err)
+		return
+	}
+
+	if fs.Valid() {
+		// fs.Form.Title = "Vacation"
+		// fs.Form.Files = []string{"img1.jpg", "img2.jpg"}
+		fmt.Fprintf(w, "Uploaded %d files", len(fs.Form.Files))
+		return
+	}
+
+	for _, field := range fs.Fields() {
+		fmt.Fprintf(w, "%s: %v\n", field.Name, field.Errors)
+	}
+}
+```
+
+### Template
+
+File fields strip the `value` attribute and use `encoding="{{.Encoding}}"`:
+
+```html
+<form method="post" encoding="{{.Encoding}}">
+  {{range .Fields}}
+    <label>{{.Label}}</label>
+    {{if eq .Type "file"}}
+      <input type="file" name="{{.Name}}" accept="{{.Accept}}" {{if .Multiple}}multiple{{end}} {{if .Required}}required{{end}} />
+    {{else}}
+      <input type="{{.Type}}" name="{{.Name}}" value="{{.Value}}" />
+    {{end}}
+    {{if .HasErrors}}
+      <ul>{{range .Errors}}<li>{{.}}</li>{{end}}</ul>
+    {{end}}
+  {{end}}
+  <button type="submit">Submit</button>
+</form>
+```
 
 ## Low-level API
 
@@ -189,7 +280,7 @@ func process(w http.ResponseWriter, r *http.Request) {
 
 ## Shoulders of Giants
 
-`form` and `validation` tags are handler by the excelent libraries:
+`form` and `validation` tags are handled by the excellent libraries:
 
-- github.com/go-playground/form/v4
-- github.com/go-playground/validator/v10
+- [github.com/go-playground/form/v4](https://pkg.go.dev/github.com/go-playground/form/v4)
+- [github.com/go-playground/validator/v10](https://pkg.go.dev/github.com/go-playground/validator/v10)
