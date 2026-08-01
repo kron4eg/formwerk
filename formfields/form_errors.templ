@@ -3,7 +3,7 @@ package formfields
 import "github.com/kron4eg/formwerk"
 
 templ ErrorSummary[T any](fs *formwerk.FieldSet[T]) {
-	if fs.HasErrors() {
+	if fs.Submitted() && fs.HasErrors() {
 		<div class="form-errors" role="alert">
 			<p>Please fix the following errors:</p>
 			<ul>
