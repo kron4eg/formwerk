@@ -1,6 +1,7 @@
 package formwerk
 
 import (
+	"mime/multipart"
 	"net/url"
 	"reflect"
 )
@@ -72,6 +73,81 @@ func (fs *FieldSet[T]) SetData(values url.Values) error {
 	errs := Validate(fs.Form)
 	MapValidationErrors(fs, fs.Form, errs)
 	return errs
+}
+
+func (fs *FieldSet[T]) SetMultipartData(form *multipart.Form) error {
+	fs.errors = nil
+	for name := range fs.fields {
+		f := fs.fields[name]
+		f.Errors = nil
+		f.FileHeaders = nil
+		fs.fields[name] = f
+	}
+
+	decoded, err := Decode[T](url.Values(form.Value))
+	if err != nil {
+		return err
+	}
+
+	for _, f := range fs.fields {
+		f.Value = url.Values(form.Value).Get(f.Name)
+		f.Values = form.Value[f.Name]
+
+		if f.Type == "file" {
+			f.FileHeaders = form.File[f.Name]
+		}
+		fs.fields[f.Name] = f
+	}
+
+	fs.populateFileNames(&decoded)
+	fs.Form = decoded
+	fs.submitted = true
+
+	errs := Validate(fs.Form)
+	MapValidationErrors(fs, fs.Form, errs)
+	return errs
+}
+
+func (fs *FieldSet[T]) populateFileNames(val *T) {
+	rt := reflect.TypeOf(val).Elem()
+	rv := reflect.ValueOf(val).Elem()
+
+	for i := range rt.NumField() {
+		sf := rt.Field(i)
+		formTag := sf.Tag.Get("form")
+		if formTag == "" || formTag == "-" {
+			continue
+		}
+
+		field, ok := fs.fields[formTag]
+		if !ok || field.Type != "file" {
+			continue
+		}
+
+		fv := rv.Field(i)
+		if !fv.CanSet() {
+			continue
+		}
+
+		setFieldFileNames(fv, field)
+	}
+}
+
+func setFieldFileNames(fv reflect.Value, field Field) {
+	switch fv.Kind() {
+	case reflect.String:
+		if len(field.FileHeaders) > 0 {
+			fv.SetString(field.FileHeaders[0].Filename)
+		}
+	case reflect.Slice:
+		if fv.Type().Elem().Kind() == reflect.String {
+			names := make([]string, len(field.FileHeaders))
+			for j, fh := range field.FileHeaders {
+				names[j] = fh.Filename
+			}
+			fv.Set(reflect.ValueOf(names))
+		}
+	}
 }
 
 func (fs *FieldSet[T]) Valid() bool {

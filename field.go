@@ -1,5 +1,7 @@
 package formwerk
 
+import "mime/multipart"
+
 type Field struct {
 	Name  string
 	Type  string
@@ -8,6 +10,8 @@ type Field struct {
 	Value  string
 	Values []string
 	Errors []string
+
+	FileHeaders []*multipart.FileHeader
 
 	Placeholder  string
 	HelpText     string

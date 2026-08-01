@@ -2,6 +2,7 @@
 package formwerk
 
 import (
+	"mime/multipart"
 	"net/url"
 	"testing"
 
@@ -30,6 +31,19 @@ type noValidateForm struct {
 
 type pointerForm struct {
 	Name string `form:"name"`
+}
+
+type fileUploadForm struct {
+	Name   string `form:"name" validate:"required"`
+	Avatar string `form:"avatar" field:"type=file,accept=image/*"`
+}
+
+type multiFileForm struct {
+	Files []string `form:"files" field:"type=file,multiple"`
+}
+
+type fileFormRequired struct {
+	Doc string `form:"doc" field:"type=file" validate:"required"`
 }
 
 func TestField(t *testing.T) {
@@ -263,6 +277,158 @@ func TestSetData(t *testing.T) {
 
 		assert.NoError(t, err)
 		assert.True(t, fs.Valid())
+	})
+}
+
+func TestSetMultipartData(t *testing.T) {
+	t.Run("single_file_upload", func(t *testing.T) {
+		fs := NewFieldSet[fileUploadForm]()
+		fs.Add(Field{Name: "name", Type: "text"})
+		fs.Add(Field{Name: "avatar", Type: "file"})
+
+		form := &multipart.Form{
+			Value: map[string][]string{"name": {"John"}},
+			File: map[string][]*multipart.FileHeader{
+				"avatar": {{Filename: "photo.jpg", Size: 1234}},
+			},
+		}
+
+		err := fs.SetMultipartData(form)
+		assert.NoError(t, err)
+		assert.True(t, fs.Submitted())
+		assert.True(t, fs.Valid())
+
+		avatarField, _ := fs.Field("avatar")
+		assert.Len(t, avatarField.FileHeaders, 1)
+		assert.Equal(t, "photo.jpg", avatarField.FileHeaders[0].Filename)
+		assert.Equal(t, int64(1234), avatarField.FileHeaders[0].Size)
+		assert.Equal(t, "John", fs.Form.Name)
+		assert.Equal(t, "photo.jpg", fs.Form.Avatar)
+	})
+
+	t.Run("multiple_file_upload", func(t *testing.T) {
+		fs := NewFieldSet[multiFileForm]()
+		fs.Add(Field{Name: "files", Type: "file", Multiple: true})
+
+		form := &multipart.Form{
+			Value: map[string][]string{},
+			File: map[string][]*multipart.FileHeader{
+				"files": {
+					{Filename: "file1.txt", Size: 100},
+					{Filename: "file2.txt", Size: 200},
+				},
+			},
+		}
+
+		err := fs.SetMultipartData(form)
+		assert.NoError(t, err)
+		assert.True(t, fs.Valid())
+
+		field, _ := fs.Field("files")
+		assert.Len(t, field.FileHeaders, 2)
+		assert.Equal(t, "file1.txt", field.FileHeaders[0].Filename)
+		assert.Equal(t, "file2.txt", field.FileHeaders[1].Filename)
+		assert.Equal(t, []string{"file1.txt", "file2.txt"}, fs.Form.Files)
+	})
+
+	t.Run("no_file_uploaded", func(t *testing.T) {
+		fs := NewFieldSet[fileUploadForm]()
+		fs.Add(Field{Name: "name", Type: "text"})
+		fs.Add(Field{Name: "avatar", Type: "file"})
+
+		form := &multipart.Form{
+			Value: map[string][]string{"name": {"John"}},
+			File:  map[string][]*multipart.FileHeader{},
+		}
+
+		err := fs.SetMultipartData(form)
+		assert.NoError(t, err)
+
+		avatarField, _ := fs.Field("avatar")
+		assert.Nil(t, avatarField.FileHeaders)
+		assert.Empty(t, fs.Form.Avatar)
+	})
+
+	t.Run("file_field_required_no_upload", func(t *testing.T) {
+		fs := NewFieldSet[fileFormRequired]()
+		fs.Add(Field{Name: "doc", Type: "file", Required: true})
+
+		form := &multipart.Form{
+			Value: map[string][]string{},
+			File:  map[string][]*multipart.FileHeader{},
+		}
+
+		err := fs.SetMultipartData(form)
+		assert.Error(t, err)
+		assert.True(t, fs.Submitted())
+		assert.False(t, fs.Valid())
+
+		docField, _ := fs.Field("doc")
+		assert.True(t, docField.HasErrors())
+	})
+
+	t.Run("decode_failure_returns_error", func(t *testing.T) {
+		fs := NewFieldSet[fullForm]()
+		fs.Add(Field{Name: "name", Type: "text"})
+		fs.Add(Field{Name: "age", Type: "number"})
+		fs.Add(Field{Name: "avatar", Type: "file"})
+
+		form := &multipart.Form{
+			Value: map[string][]string{"age": {"notanumber"}},
+			File:  map[string][]*multipart.FileHeader{},
+		}
+
+		err := fs.SetMultipartData(form)
+		assert.Error(t, err)
+		assert.False(t, fs.Submitted())
+	})
+
+	t.Run("does_not_modify_form_on_decode_error", func(t *testing.T) {
+		fs := NewFieldSet[fullForm]()
+		fs.Add(Field{Name: "name", Type: "text"})
+		fs.Add(Field{Name: "age", Type: "number"})
+		fs.Add(Field{Name: "avatar", Type: "file"})
+		fs.Form = fullForm{Name: "unchanged"}
+
+		form := &multipart.Form{
+			Value: map[string][]string{"age": {"notanumber"}},
+			File:  map[string][]*multipart.FileHeader{},
+		}
+
+		err := fs.SetMultipartData(form)
+		assert.Error(t, err)
+		assert.Equal(t, "unchanged", fs.Form.Name)
+	})
+
+	t.Run("multiple_calls_reset_state", func(t *testing.T) {
+		fs := NewFieldSet[fileUploadForm]()
+		fs.Add(Field{Name: "name", Type: "text"})
+		fs.Add(Field{Name: "avatar", Type: "file"})
+
+		first := &multipart.Form{
+			Value: map[string][]string{"name": {""}},
+			File: map[string][]*multipart.FileHeader{
+				"avatar": {{Filename: "first.jpg"}},
+			},
+		}
+		_ = fs.SetMultipartData(first)
+
+		avatarField, _ := fs.Field("avatar")
+		assert.Len(t, avatarField.FileHeaders, 1)
+		assert.Equal(t, "first.jpg", avatarField.FileHeaders[0].Filename)
+		assert.False(t, fs.Valid())
+
+		second := &multipart.Form{
+			Value: map[string][]string{"name": {"John"}},
+			File:  map[string][]*multipart.FileHeader{},
+		}
+		err := fs.SetMultipartData(second)
+		assert.NoError(t, err)
+
+		avatarField, _ = fs.Field("avatar")
+		assert.Nil(t, avatarField.FileHeaders)
+		assert.Empty(t, avatarField.Errors)
+		assert.Equal(t, "John", fs.Form.Name)
 	})
 }
 
