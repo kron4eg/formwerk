@@ -61,6 +61,7 @@ func (fs *FieldSet[T]) SetData(values url.Values) error {
 	for name := range fs.fields {
 		f := fs.fields[name]
 		f.Errors = nil
+		f.FileHeaders = nil
 		fs.fields[name] = f
 	}
 
