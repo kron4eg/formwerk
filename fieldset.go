@@ -35,7 +35,10 @@ func (fs *FieldSet[T]) Field(name string) (Field, bool) {
 }
 
 func (fs *FieldSet[T]) AddFieldError(name string, err string) {
-	f := fs.fields[name]
+	f, ok := fs.fields[name]
+	if !ok {
+		return
+	}
 	f.Errors = append(f.Errors, err)
 	fs.fields[name] = f
 }
@@ -49,6 +52,11 @@ func (fs *FieldSet[T]) Fields() []Field {
 }
 
 func (fs *FieldSet[T]) SetData(values url.Values) error {
+	decoded, err := Decode[T](values)
+	if err != nil {
+		return err
+	}
+
 	fs.errors = nil
 	for name := range fs.fields {
 		f := fs.fields[name]
@@ -56,10 +64,6 @@ func (fs *FieldSet[T]) SetData(values url.Values) error {
 		fs.fields[name] = f
 	}
 
-	decoded, err := Decode[T](values)
-	if err != nil {
-		return err
-	}
 	fs.Form = decoded
 
 	for _, f := range fs.fields {
@@ -76,17 +80,17 @@ func (fs *FieldSet[T]) SetData(values url.Values) error {
 }
 
 func (fs *FieldSet[T]) SetMultipartData(form *multipart.Form) error {
+	decoded, err := Decode[T](url.Values(form.Value))
+	if err != nil {
+		return err
+	}
+
 	fs.errors = nil
 	for name := range fs.fields {
 		f := fs.fields[name]
 		f.Errors = nil
 		f.FileHeaders = nil
 		fs.fields[name] = f
-	}
-
-	decoded, err := Decode[T](url.Values(form.Value))
-	if err != nil {
-		return err
 	}
 
 	for _, f := range fs.fields {

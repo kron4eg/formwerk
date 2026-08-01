@@ -226,7 +226,7 @@ func galleryHandler(w http.ResponseWriter, r *http.Request) {
 File fields strip the `value` attribute and use `encoding="{{.Encoding}}"`:
 
 ```html
-<form method="post" encoding="{{.Encoding}}">
+<form method="post" enctype="{{.Encoding}}">
   {{range .Fields}}
     <label>{{.Label}}</label>
     {{if eq .Type "file"}}

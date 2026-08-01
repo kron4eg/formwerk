@@ -18,7 +18,12 @@ var fieldTagSetters = map[string]fieldTagSetter{
 	"help":         func(fs *Field, val string) { fs.HelpText = val },
 	"autocomplete": func(fs *Field, val string) { fs.Autocomplete = val },
 	"options":      func(fs *Field, val string) { fs.Options = parseOptions(val) },
-	"rows":         func(fs *Field, val string) { fmt.Sscanf(val, "%d", &fs.Rows) },
+	"rows": func(fs *Field, val string) {
+		n, _ := fmt.Sscanf(val, "%d", &fs.Rows)
+		if n != 1 {
+			fs.Rows = 0
+		}
+	},
 	"accept":       func(fs *Field, val string) { fs.Accept = val },
 	"min":          func(fs *Field, val string) { fs.Min = val },
 	"max":          func(fs *Field, val string) { fs.Max = val },

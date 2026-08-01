@@ -1,0 +1,7 @@
+*.swp
+*.swo
+*~
+*.out
+*.test
+.DS_Store
+__debug_bin

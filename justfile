@@ -26,3 +26,4 @@ lint:
 # Tidy go modules
 tidy:
     go mod tidy
+    go mod tidy -C formfields
