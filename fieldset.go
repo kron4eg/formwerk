@@ -48,9 +48,11 @@ func (fs *FieldSet[T]) Fields() []Field {
 }
 
 func (fs *FieldSet[T]) SetData(values url.Values) error {
-	for _, f := range fs.fields {
-		f.Value = values.Get(f.Name)
-		fs.fields[f.Name] = f
+	fs.errors = nil
+	for name := range fs.fields {
+		f := fs.fields[name]
+		f.Errors = nil
+		fs.fields[name] = f
 	}
 
 	var err error
@@ -58,13 +60,17 @@ func (fs *FieldSet[T]) SetData(values url.Values) error {
 	if err != nil {
 		return err
 	}
-	fs.submitted = true
 
-	if errs := Validate(fs.Form); !MapValidationErrors(fs, fs.Form, errs) {
-		return errs
+	for _, f := range fs.fields {
+		f.Value = values.Get(f.Name)
+		fs.fields[f.Name] = f
 	}
 
-	return nil
+	fs.submitted = true
+
+	errs := Validate(fs.Form)
+	MapValidationErrors(fs, fs.Form, errs)
+	return errs
 }
 
 func (fs *FieldSet[T]) Valid() bool {
@@ -108,7 +114,7 @@ func (fs *FieldSet[T]) HasErrors() bool {
 	return !fs.Valid()
 }
 
-// FieldSetFrom can take nil as values to construct empty FieldSet
+// FieldSetFrom can take nil as values to construct empty FieldSet.
 func FieldSetFrom[T any](values url.Values) (*FieldSet[T], error) {
 	var t T
 	fs := NewFieldSet[T]()
