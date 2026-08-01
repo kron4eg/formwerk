@@ -52,7 +52,6 @@ Style these classes in your own stylesheet. The components add no inline styles.
 |---|---|
 | `form-field` | Wrapper `<div>` around each visible field |
 | `form-field-checkbox` | Inner `<div>` in checkbox fields |
-| `form-label` | `<label>` elements |
 | `form-input` | `<input>`, `<select>`, `<textarea>` |
 | `form-input.error` | Inputs with validation errors |
 | `form-checkbox` | Checkbox inputs |
