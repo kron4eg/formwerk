@@ -101,5 +101,8 @@ func (fs *FieldSet[T]) Encoding() string {
 }
 
 func (fs *FieldSet[T]) HasErrors() bool {
+	if !fs.submitted {
+		return false
+	}
 	return !fs.Valid()
 }

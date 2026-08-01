@@ -104,6 +104,9 @@ func MapValidationErrors[T any](fieldset *FieldSet[T], data any, err error) bool
 	}
 
 	rt := reflect.TypeOf(data)
+	if rt == nil {
+		return false
+	}
 	if rt.Kind() == reflect.Pointer {
 		rt = rt.Elem()
 	}
@@ -144,7 +147,7 @@ func parseOptions(s string) []Option {
 	for pair := range strings.SplitSeq(s, "|") {
 		parts := strings.SplitN(pair, ":", optionKVCount)
 		if len(parts) == optionKVCount {
-			opts = append(opts, Option{Value: parts[0], Label: parts[1]})
+			opts = append(opts, Option{Value: strings.TrimSpace(parts[0]), Label: strings.TrimSpace(parts[1])})
 		}
 	}
 	return opts
@@ -164,9 +167,9 @@ func validationMessage(ve validator.FieldError) string {
 	case "required":
 		return "This field is required"
 	case "min":
-		return fmt.Sprintf("Must be at least %s characters", ve.Param())
+		return fmt.Sprintf("Must be at least %s", ve.Param())
 	case "max":
-		return fmt.Sprintf("Must be at most %s characters", ve.Param())
+		return fmt.Sprintf("Must be at most %s", ve.Param())
 	case "email":
 		return "Must be a valid email address"
 	case "url":
