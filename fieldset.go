@@ -25,8 +25,9 @@ func (fs *FieldSet[T]) Add(f Field) {
 	}
 }
 
-func (fs *FieldSet[T]) Field(name string) Field {
-	return fs.fields[name]
+func (fs *FieldSet[T]) Field(name string) (Field, bool) {
+	f, ok := fs.fields[name]
+	return f, ok
 }
 
 func (fs *FieldSet[T]) AddFieldError(name string, err string) Field {
@@ -61,6 +62,7 @@ func (fs *FieldSet[T]) SetData(values url.Values) error {
 	if errs := Validate(fs.Form); !MapValidationErrors(fs, fs.Form, errs) {
 		return errs
 	}
+
 	return nil
 }
 

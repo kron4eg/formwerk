@@ -166,6 +166,9 @@ templ NumberField(fs formwerk.Field) {
 			if fs.Autocomplete != "" {
 				autocomplete={ fs.Autocomplete }
 			}
+			if fs.Pattern != "" {
+				pattern={ fs.Pattern }
+			}
 			if fs.Min != "" {
 				min={ fs.Min }
 			}
@@ -205,6 +208,9 @@ templ DateField(fs formwerk.Field) {
 			}
 			if fs.Max != "" {
 				max={ fs.Max }
+			}
+			if fs.Step != "" {
+				step={ fs.Step }
 			}
 			if fs.Attrs != nil {
 				{ templ.Attributes(fs.Attrs)... }
@@ -261,6 +267,9 @@ templ TextareaField(fs formwerk.Field) {
 			}
 			if fs.Placeholder != "" {
 				placeholder={ fs.Placeholder }
+			}
+			if fs.Autocomplete != "" {
+				autocomplete={ fs.Autocomplete }
 			}
 			if fs.Rows > 0 {
 				rows={ fmt.Sprintf("%d", fs.Rows) }
