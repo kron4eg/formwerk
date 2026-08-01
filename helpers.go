@@ -7,15 +7,16 @@ import (
 	"github.com/go-playground/validator/v10"
 )
 
-func Validate(val any) error {
-	validate := validator.New()
+var (
+	vld  = validator.New(validator.WithRequiredStructEnabled())
+	decd = form.NewDecoder()
+)
 
-	return validate.Struct(val)
+func Validate(val any) error {
+	return vld.Struct(val)
 }
 
 func Decode[T any](values url.Values) (T, error) {
 	var val T
-	decoder := form.NewDecoder()
-
-	return val, decoder.Decode(&val, values)
+	return val, decd.Decode(&val, values)
 }
