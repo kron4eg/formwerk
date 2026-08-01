@@ -198,7 +198,7 @@ func TestPasswordField(t *testing.T) {
 		assert.Contains(t, html, `<input type="password"`)
 		assert.Contains(t, html, `name="password"`)
 		assert.Contains(t, html, `<label for="password">Password</label>`)
-		assert.Contains(t, html, `value=""`)
+		assert.NotContains(t, html, `value=`)
 	})
 
 	t.Run("required", func(t *testing.T) {
