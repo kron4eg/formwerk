@@ -278,6 +278,60 @@ func process(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
+## formfields — templ-based rendering
+
+The submodule `github.com/kron4eg/formwerk/formfields` provides [templ](https://github.com/a-h/templ)-based HTML
+components for rendering forms built with `FieldSet[T]`. It includes typed field templates (text, email, password,
+number, date, select, textarea, checkbox, file, hidden) and an `ErrorSummary` component — all with built-in ARIA
+attributes and error styling.
+
+```bash
+go get github.com/kron4eg/formwerk/formfields@latest
+```
+
+### Dependencies
+
+| Dependency | Purpose |
+|------------|---------|
+| [github.com/a-h/templ](https://github.com/a-h/templ) | Template engine for type-safe HTML rendering |
+| [github.com/kron4eg/formwerk](https://github.com/kron4eg/formwerk) | Core form management (via `replace` directive) |
+| [github.com/stretchr/testify](https://github.com/stretchr/testify) | Test assertions |
+
+### Usage
+
+```templ
+package pages
+
+import (
+	"github.com/kron4eg/formwerk"
+	"github.com/kron4eg/formwerk/formfields"
+)
+
+templ LoginPage(fs *formwerk.FieldSet[LoginForm]) {
+	<html>
+		<body>
+			@formfields.ErrorSummary(fs)
+			<form method="post" enctype={ fs.Encoding() }>
+				for _, f := range fs.Fields() {
+					switch f.Name {
+					case "email":
+						@formfields.EmailField(f)
+					case "password":
+						@formfields.PasswordField(f)
+					case "country":
+						@formfields.SelectField(f)
+					}
+				}
+				<button type="submit">Login</button>
+			</form>
+		</body>
+	</html>
+}
+```
+
+Each component automatically renders `<label>`, error messages, help text, and ARIA attributes based on the `Field`
+struct.
+
 ## Shoulders of Giants
 
 `form` and `validation` tags are handled by the excellent libraries:
