@@ -6,6 +6,7 @@ type Field struct {
 	Label string
 
 	Value  string
+	Values []string
 	Errors []string
 
 	Placeholder  string

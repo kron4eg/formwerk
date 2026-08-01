@@ -368,6 +368,21 @@ func TestSelectField(t *testing.T) {
 		assert.Contains(t, html, " multiple")
 	})
 
+	t.Run("multiple_selected_values", func(t *testing.T) {
+		f := field("colors", "select")
+		f.Multiple = true
+		f.Values = []string{"red", "blue"}
+		f.Options = []formwerk.Option{
+			{Value: "red", Label: "Red"},
+			{Value: "green", Label: "Green"},
+			{Value: "blue", Label: "Blue"},
+		}
+		html := renderToString(t, SelectField(f))
+		assert.Contains(t, html, `<option value="red" selected>Red</option>`)
+		assert.Contains(t, html, `<option value="blue" selected>Blue</option>`)
+		assert.NotContains(t, html, `<option value="green" selected`)
+	})
+
 	t.Run("multiple_false", func(t *testing.T) {
 		f := field("country", "select")
 		html := renderToString(t, SelectField(f))

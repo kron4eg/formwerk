@@ -2,6 +2,7 @@ package formfields
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/kron4eg/formwerk"
 )
@@ -248,7 +249,7 @@ templ SelectField(fs formwerk.Field) {
 			}
 		>
 			for _, opt := range fs.Options {
-				<option value={ opt.Value } selected?={ fs.Value == opt.Value }>{ opt.Label }</option>
+				<option value={ opt.Value } selected?={ fs.Value == opt.Value || (fs.Multiple && slices.Contains(fs.Values, opt.Value)) }>{ opt.Label }</option>
 			}
 		</select>
 	}

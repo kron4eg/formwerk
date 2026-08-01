@@ -161,6 +161,33 @@ func TestSetData(t *testing.T) {
 		assert.False(t, fs.Valid())
 	})
 
+	t.Run("populates_values_slice_for_multi_fields", func(t *testing.T) {
+		fs := NewFieldSet[noValidateForm]()
+		fs.Add(Field{Name: "colors", Type: "select", Multiple: true})
+
+		vals := url.Values{"colors": {"red", "blue"}}
+		err := fs.SetData(vals)
+
+		assert.NoError(t, err)
+		f, _ := fs.Field("colors")
+		assert.Equal(t, "red", f.Value)
+		assert.Equal(t, []string{"red", "blue"}, f.Values)
+	})
+
+	t.Run("does_not_modify_form_on_decode_error", func(t *testing.T) {
+		fs := NewFieldSet[fullForm]()
+		fs.Add(Field{Name: "name", Type: "text"})
+		fs.Add(Field{Name: "age", Type: "number"})
+		fs.Form = fullForm{Name: "unchanged"}
+
+		vals := url.Values{"age": {"notanumber"}}
+		err := fs.SetData(vals)
+
+		assert.Error(t, err)
+		assert.Equal(t, "unchanged", fs.Form.Name,
+			"Form should not be modified on decode error")
+	})
+
 	t.Run("validation_failure_returns_error", func(t *testing.T) {
 		fs := NewFieldSet[simpleForm]()
 		fs.Add(Field{Name: "name", Type: "text"})
@@ -466,6 +493,28 @@ func TestFieldTagParsing(t *testing.T) {
 		assert.Equal(t, "image/*", f.Accept)
 		assert.Equal(t, 10, f.Rows)
 		assert.True(t, f.Multiple)
+	})
+
+	t.Run("multiple_with_true_value", func(t *testing.T) {
+		type taggedForm struct {
+			Field string `form:"f" field:"multiple=true"`
+		}
+		fs, err := FieldSetFrom[taggedForm](nil)
+		require.NoError(t, err)
+		f, ok := fs.Field("f")
+		require.True(t, ok)
+		assert.True(t, f.Multiple)
+	})
+
+	t.Run("multiple_with_false_value", func(t *testing.T) {
+		type taggedForm struct {
+			Field string `form:"f" field:"multiple=false"`
+		}
+		fs, err := FieldSetFrom[taggedForm](nil)
+		require.NoError(t, err)
+		f, ok := fs.Field("f")
+		require.True(t, ok)
+		assert.False(t, f.Multiple)
 	})
 
 	t.Run("options_parsing", func(t *testing.T) {

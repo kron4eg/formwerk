@@ -24,7 +24,7 @@ var fieldTagSetters = map[string]fieldTagSetter{
 	"max":          func(fs *Field, val string) { fs.Max = val },
 	"step":         func(fs *Field, val string) { fs.Step = val },
 	"pattern":      func(fs *Field, val string) { fs.Pattern = val },
-	"multiple":     func(fs *Field, val string) { fs.Multiple = true },
+	"multiple":     func(fs *Field, val string) { fs.Multiple = val != "false" },
 }
 
 func applyFieldTag(fs *Field, tag string) {

@@ -55,14 +55,15 @@ func (fs *FieldSet[T]) SetData(values url.Values) error {
 		fs.fields[name] = f
 	}
 
-	var err error
-	fs.Form, err = Decode[T](values)
+	decoded, err := Decode[T](values)
 	if err != nil {
 		return err
 	}
+	fs.Form = decoded
 
 	for _, f := range fs.fields {
 		f.Value = values.Get(f.Name)
+		f.Values = values[f.Name]
 		fs.fields[f.Name] = f
 	}
 
