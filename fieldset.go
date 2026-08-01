@@ -1,6 +1,9 @@
 package formwerk
 
-import "net/url"
+import (
+	"net/url"
+	"reflect"
+)
 
 type FieldSet[T any] struct {
 	Form      T
@@ -30,11 +33,10 @@ func (fs *FieldSet[T]) Field(name string) (Field, bool) {
 	return f, ok
 }
 
-func (fs *FieldSet[T]) AddFieldError(name string, err string) Field {
+func (fs *FieldSet[T]) AddFieldError(name string, err string) {
 	f := fs.fields[name]
 	f.Errors = append(f.Errors, err)
 	fs.fields[name] = f
-	return f
 }
 
 func (fs *FieldSet[T]) Fields() []Field {
@@ -46,8 +48,6 @@ func (fs *FieldSet[T]) Fields() []Field {
 }
 
 func (fs *FieldSet[T]) SetData(values url.Values) error {
-	fs.submitted = true
-
 	for _, f := range fs.fields {
 		f.Value = values.Get(f.Name)
 		fs.fields[f.Name] = f
@@ -58,6 +58,7 @@ func (fs *FieldSet[T]) SetData(values url.Values) error {
 	if err != nil {
 		return err
 	}
+	fs.submitted = true
 
 	if errs := Validate(fs.Form); !MapValidationErrors(fs, fs.Form, errs) {
 		return errs
@@ -105,4 +106,58 @@ func (fs *FieldSet[T]) HasErrors() bool {
 		return false
 	}
 	return !fs.Valid()
+}
+
+// FieldSetFrom can take nil as values to construct empty FieldSet
+func FieldSetFrom[T any](values url.Values) (*FieldSet[T], error) {
+	var t T
+	fs := NewFieldSet[T]()
+
+	rt := reflectStructType(t)
+	if rt == nil {
+		return fs, nil
+	}
+
+	for f := range rt.Fields() {
+		formTag := f.Tag.Get("form")
+		if formTag == "" || formTag == "-" {
+			continue
+		}
+
+		fieldState := buildFieldState(f, formTag)
+		fs.Add(*fieldState)
+	}
+
+	if len(values) > 0 {
+		if err := fs.SetData(values); err != nil {
+			return fs, err
+		}
+	}
+
+	return fs, nil
+}
+
+func reflectStructType(t any) reflect.Type {
+	rt := reflect.TypeOf(t)
+	if rt.Kind() == reflect.Pointer {
+		rt = rt.Elem()
+	}
+	if rt.Kind() != reflect.Struct {
+		return nil
+	}
+	return rt
+}
+
+func buildFieldState(f reflect.StructField, formTag string) *Field {
+	fs := &Field{
+		Name:  formTag,
+		Type:  "text",
+		Label: formTag,
+	}
+
+	applyFieldTag(fs, f.Tag.Get("field"))
+	validateTag := f.Tag.Get("validate")
+	fs.Required = tagHasKeyword(validateTag, "required")
+
+	return fs
 }

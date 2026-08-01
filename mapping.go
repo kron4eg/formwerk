@@ -3,65 +3,11 @@ package formwerk
 import (
 	"errors"
 	"fmt"
-	"net/url"
 	"reflect"
 	"strings"
 
 	"github.com/go-playground/validator/v10"
 )
-
-func FieldSetFrom[T any](vals ...url.Values) (*FieldSet[T], error) {
-	var t T
-	fs := NewFieldSet[T]()
-
-	rt := reflectStructType(t)
-	if rt == nil {
-		return fs, nil
-	}
-
-	for f := range rt.Fields() {
-		formTag := f.Tag.Get("form")
-		if formTag == "" || formTag == "-" {
-			continue
-		}
-
-		fieldState := buildFieldState(f, formTag)
-		fs.Add(*fieldState)
-	}
-
-	if len(vals) > 0 {
-		if err := fs.SetData(vals[0]); err != nil {
-			return nil, err
-		}
-	}
-
-	return fs, nil
-}
-
-func reflectStructType(t any) reflect.Type {
-	rt := reflect.TypeOf(t)
-	if rt.Kind() == reflect.Pointer {
-		rt = rt.Elem()
-	}
-	if rt.Kind() != reflect.Struct {
-		return nil
-	}
-	return rt
-}
-
-func buildFieldState(f reflect.StructField, formTag string) *Field {
-	fs := &Field{
-		Name:  formTag,
-		Type:  "text",
-		Label: formTag,
-	}
-
-	applyFieldTag(fs, f.Tag.Get("field"))
-	validateTag := f.Tag.Get("validate")
-	fs.Required = tagHasKeyword(validateTag, "required")
-
-	return fs
-}
 
 type fieldTagSetter func(fs *Field, val string)
 
