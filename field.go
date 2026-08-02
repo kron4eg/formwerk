@@ -48,3 +48,9 @@ func (f *Field) AddError(msg string) {
 func (f *Field) HasErrors() bool {
 	return len(f.Errors) > 0
 }
+
+func (f Field) IsValid() bool {
+	return f.Name != ""
+}
+
+var InvalidField Field

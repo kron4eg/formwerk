@@ -138,6 +138,38 @@ When validation fails, errors are mapped to individual fields with human-readabl
 | `eqfield` | `Must match fieldname` |
 | other | `Failed validation: tagname` |
 
+## Type-safe field access
+
+`FieldSet[T].FieldFor` retrieves a `Field` by pointer to a struct member — no string literals, compiler‑verified:
+
+```go
+fs, _ := formwerk.FieldSetFrom[LoginForm](r.PostForm)
+
+emailField := fs.FieldFor(&fs.Form.Email)
+nameField  := fs.FieldFor(&fs.Form.Name)
+
+if emailField.IsValid() {
+    fmt.Println(emailField.Value)
+}
+```
+
+When the pointer cannot be resolved (e.g. you pass a `form:"-"` field, a nil pointer, or a pointer that does not belong to the form struct) the returned `Field` is the sentinel `formwerk.InvalidField` and `IsValid()` returns `false`.
+
+### In templ templates
+
+```templ
+templ LoginPage(fs *formwerk.FieldSet[LoginForm]) {
+    @formfields.ErrorSummary(fs)
+    <form method="post" enctype={ fs.Encoding() }>
+        @formfields.EmailField(fs.FieldFor(&fs.Form.Email))
+        @formfields.PasswordField(fs.FieldFor(&fs.Form.Password))
+        <button type="submit">Login</button>
+    </form>
+}
+```
+
+No `switch f.Name` or magic strings — the compiler ensures the field exists.
+
 ## File uploads
 
 Adding a file field automatically sets `fs.Encoding()` to `"multipart/form-data"`. Use `ParseMultipartForm` on the request
@@ -312,16 +344,9 @@ templ LoginPage(fs *formwerk.FieldSet[LoginForm]) {
 		<body>
 			@formfields.ErrorSummary(fs)
 			<form method="post" enctype={ fs.Encoding() }>
-				for _, f := range fs.Fields() {
-					switch f.Name {
-					case "email":
-						@formfields.EmailField(f)
-					case "password":
-						@formfields.PasswordField(f)
-					case "country":
-						@formfields.SelectField(f)
-					}
-				}
+				@formfields.EmailField(fs.FieldFor(&fs.Form.Email))
+				@formfields.PasswordField(fs.FieldFor(&fs.Form.Password))
+				@formfields.SelectField(fs.FieldFor(&fs.Form.Country))
 				<button type="submit">Login</button>
 			</form>
 		</body>
@@ -329,8 +354,7 @@ templ LoginPage(fs *formwerk.FieldSet[LoginForm]) {
 }
 ```
 
-Each component automatically renders `<label>`, error messages, help text, and ARIA attributes based on the `Field`
-struct.
+`FieldFor` lets you reference form fields by pointer (`&fs.Form.Email` instead of the string `"email"`), so the compiler catches typos and renames.
 
 ## Shoulders of Giants
 

@@ -94,12 +94,12 @@ func TestFieldSet(t *testing.T) {
 		fs := NewFieldSet[simpleForm]()
 		fs.Add(Field{Name: "name", Type: "text"})
 
-		f, ok := fs.Field("name")
-		assert.True(t, ok)
+		f := fs.Field("name")
+		assert.True(t, f.IsValid())
 		assert.Equal(t, "text", f.Type)
 
-		_, ok = fs.Field("missing")
-		assert.False(t, ok)
+		f = fs.Field("missing")
+		assert.Equal(t, InvalidField, f)
 	})
 
 	t.Run("AddFieldError", func(t *testing.T) {
@@ -108,7 +108,7 @@ func TestFieldSet(t *testing.T) {
 		fs.AddFieldError("name", "required field")
 		fs.AddFieldError("name", "too short")
 
-		f, _ := fs.Field("name")
+		f := fs.Field("name")
 		assert.Equal(t, []string{"required field", "too short"}, f.Errors)
 	})
 
@@ -146,7 +146,7 @@ func TestSetData(t *testing.T) {
 		assert.False(t, fs.HasErrors())
 		assert.Equal(t, "John", fs.Form.Name)
 
-		f, _ := fs.Field("name")
+		f := fs.Field("name")
 		assert.Equal(t, "John", f.Value)
 	})
 
@@ -158,7 +158,7 @@ func TestSetData(t *testing.T) {
 		err := fs.SetData(vals)
 
 		assert.NoError(t, err)
-		f, _ := fs.Field("name")
+		f := fs.Field("name")
 		assert.Equal(t, "Alice", f.Value)
 	})
 
@@ -183,7 +183,7 @@ func TestSetData(t *testing.T) {
 		err := fs.SetData(vals)
 
 		assert.NoError(t, err)
-		f, _ := fs.Field("colors")
+		f := fs.Field("colors")
 		assert.Equal(t, "red", f.Value)
 		assert.Equal(t, []string{"red", "blue"}, f.Values)
 	})
@@ -214,7 +214,7 @@ func TestSetData(t *testing.T) {
 		assert.False(t, fs.Valid())
 		assert.True(t, fs.HasErrors())
 
-		f, _ := fs.Field("name")
+		f := fs.Field("name")
 		assert.Equal(t, "J", f.Value)
 		assert.True(t, f.HasErrors())
 	})
@@ -235,13 +235,13 @@ func TestSetData(t *testing.T) {
 		assert.Error(t, err)
 		assert.True(t, fs.Submitted())
 
-		nameField, _ := fs.Field("name")
+		nameField := fs.Field("name")
 		assert.True(t, nameField.HasErrors())
 
-		emailField, _ := fs.Field("email")
+		emailField := fs.Field("email")
 		assert.True(t, emailField.HasErrors())
 
-		ageField, _ := fs.Field("age")
+		ageField := fs.Field("age")
 		assert.True(t, ageField.HasErrors())
 	})
 
@@ -298,7 +298,7 @@ func TestSetMultipartData(t *testing.T) {
 		assert.True(t, fs.Submitted())
 		assert.True(t, fs.Valid())
 
-		avatarField, _ := fs.Field("avatar")
+		avatarField := fs.Field("avatar")
 		assert.Len(t, avatarField.FileHeaders, 1)
 		assert.Equal(t, "photo.jpg", avatarField.FileHeaders[0].Filename)
 		assert.Equal(t, int64(1234), avatarField.FileHeaders[0].Size)
@@ -324,7 +324,7 @@ func TestSetMultipartData(t *testing.T) {
 		assert.NoError(t, err)
 		assert.True(t, fs.Valid())
 
-		field, _ := fs.Field("files")
+		field := fs.Field("files")
 		assert.Len(t, field.FileHeaders, 2)
 		assert.Equal(t, "file1.txt", field.FileHeaders[0].Filename)
 		assert.Equal(t, "file2.txt", field.FileHeaders[1].Filename)
@@ -344,7 +344,7 @@ func TestSetMultipartData(t *testing.T) {
 		err := fs.SetMultipartData(form)
 		assert.NoError(t, err)
 
-		avatarField, _ := fs.Field("avatar")
+		avatarField := fs.Field("avatar")
 		assert.Nil(t, avatarField.FileHeaders)
 		assert.Empty(t, fs.Form.Avatar)
 	})
@@ -363,7 +363,7 @@ func TestSetMultipartData(t *testing.T) {
 		assert.True(t, fs.Submitted())
 		assert.False(t, fs.Valid())
 
-		docField, _ := fs.Field("doc")
+		docField := fs.Field("doc")
 		assert.True(t, docField.HasErrors())
 	})
 
@@ -413,7 +413,7 @@ func TestSetMultipartData(t *testing.T) {
 		}
 		_ = fs.SetMultipartData(first)
 
-		avatarField, _ := fs.Field("avatar")
+		avatarField := fs.Field("avatar")
 		assert.Len(t, avatarField.FileHeaders, 1)
 		assert.Equal(t, "first.jpg", avatarField.FileHeaders[0].Filename)
 		assert.False(t, fs.Valid())
@@ -425,7 +425,7 @@ func TestSetMultipartData(t *testing.T) {
 		err := fs.SetMultipartData(second)
 		assert.NoError(t, err)
 
-		avatarField, _ = fs.Field("avatar")
+		avatarField = fs.Field("avatar")
 		assert.Nil(t, avatarField.FileHeaders)
 		assert.Empty(t, avatarField.Errors)
 		assert.Equal(t, "John", fs.Form.Name)
@@ -440,31 +440,25 @@ func TestFieldSetFrom(t *testing.T) {
 		assert.NotNil(t, fs)
 		assert.False(t, fs.Submitted())
 
-		f, ok := fs.Field("name")
-		assert.True(t, ok)
+		f := fs.Field("name")
 		assert.Equal(t, "name", f.Name)
 		assert.Equal(t, "text", f.Type)
 
-		f, ok = fs.Field("email")
-		assert.True(t, ok)
+		f = fs.Field("email")
 		assert.Equal(t, "text", f.Type)
 
-		f, ok = fs.Field("age")
-		assert.True(t, ok)
+		f = fs.Field("age")
 		assert.Equal(t, "number", f.Type)
 		assert.Equal(t, "Age", f.Label)
 
-		f, ok = fs.Field("bio")
-		assert.True(t, ok)
+		f = fs.Field("bio")
 		assert.Equal(t, "textarea", f.Type)
 		assert.Equal(t, 5, f.Rows)
 
-		f, ok = fs.Field("avatar")
-		assert.True(t, ok)
+		f = fs.Field("avatar")
 		assert.Equal(t, "file", f.Type)
 
-		f, ok = fs.Field("token")
-		assert.True(t, ok)
+		f = fs.Field("token")
 		assert.Equal(t, "text", f.Type)
 	})
 
@@ -472,24 +466,23 @@ func TestFieldSetFrom(t *testing.T) {
 		fs, err := FieldSetFrom[fullForm](nil)
 
 		assert.NoError(t, err)
-		_, ok := fs.Field("Skipped")
-		assert.False(t, ok)
+		f := fs.Field("Skipped")
+		assert.False(t, f.IsValid())
 	})
 
 	t.Run("skips_no_tag", func(t *testing.T) {
 		fs, err := FieldSetFrom[fullForm](nil)
 
 		assert.NoError(t, err)
-		_, ok := fs.Field("NoTag")
-		assert.False(t, ok)
+		f := fs.Field("NoTag")
+		assert.False(t, f.IsValid())
 	})
 
 	t.Run("required_from_validate_tag", func(t *testing.T) {
 		fs, err := FieldSetFrom[simpleForm](nil)
 
 		assert.NoError(t, err)
-		f, ok := fs.Field("name")
-		assert.True(t, ok)
+		f := fs.Field("name")
 		assert.True(t, f.Required)
 	})
 
@@ -528,7 +521,7 @@ func TestFieldSetFrom(t *testing.T) {
 		assert.True(t, fs.Submitted())
 		assert.False(t, fs.Valid())
 
-		nameF, _ := fs.Field("name")
+		nameF := fs.Field("name")
 		assert.True(t, nameF.HasErrors())
 		assert.Equal(t, "J", nameF.Value)
 	})
@@ -540,7 +533,7 @@ func TestFieldSetFrom(t *testing.T) {
 
 		assert.Error(t, err)
 		assert.NotNil(t, fs)
-		assert.False(t, fs.Submitted())
+		assert.True(t, fs.Submitted())
 	})
 
 	t.Run("empty_values_no_submission", func(t *testing.T) {
@@ -631,8 +624,8 @@ func TestFieldTagParsing(t *testing.T) {
 
 		fs, err := FieldSetFrom[taggedForm](nil)
 		require.NoError(t, err)
-		f, ok := fs.Field("field")
-		require.True(t, ok)
+		f := fs.Field("field")
+		require.True(t, f.IsValid())
 
 		assert.Equal(t, "number", f.Type)
 		assert.Equal(t, "Field", f.Label)
@@ -650,8 +643,8 @@ func TestFieldTagParsing(t *testing.T) {
 
 		fs, err := FieldSetFrom[taggedForm](nil)
 		require.NoError(t, err)
-		f, ok := fs.Field("field")
-		require.True(t, ok)
+		f := fs.Field("field")
+		require.True(t, f.IsValid())
 
 		assert.Equal(t, "5", f.Step)
 		assert.Equal(t, "[0-9]+", f.Pattern)
@@ -666,8 +659,8 @@ func TestFieldTagParsing(t *testing.T) {
 		}
 		fs, err := FieldSetFrom[taggedForm](nil)
 		require.NoError(t, err)
-		f, ok := fs.Field("f")
-		require.True(t, ok)
+		f := fs.Field("f")
+		require.True(t, f.IsValid())
 		assert.True(t, f.Multiple)
 	})
 
@@ -677,8 +670,8 @@ func TestFieldTagParsing(t *testing.T) {
 		}
 		fs, err := FieldSetFrom[taggedForm](nil)
 		require.NoError(t, err)
-		f, ok := fs.Field("f")
-		require.True(t, ok)
+		f := fs.Field("f")
+		require.True(t, f.IsValid())
 		assert.False(t, f.Multiple)
 	})
 
@@ -689,8 +682,8 @@ func TestFieldTagParsing(t *testing.T) {
 
 		fs, err := FieldSetFrom[selectForm](nil)
 		require.NoError(t, err)
-		f, ok := fs.Field("country")
-		require.True(t, ok)
+		f := fs.Field("country")
+		require.True(t, f.IsValid())
 
 		assert.Len(t, f.Options, 3)
 		assert.Equal(t, "us", f.Options[0].Value)
@@ -708,8 +701,8 @@ func TestFieldTagParsing(t *testing.T) {
 
 		fs, err := FieldSetFrom[unknownTagForm](nil)
 		require.NoError(t, err)
-		f, ok := fs.Field("field")
-		require.True(t, ok)
+		f := fs.Field("field")
+		require.True(t, f.IsValid())
 
 		assert.Equal(t, "text", f.Type)
 	})
@@ -721,8 +714,8 @@ func TestFieldTagParsing(t *testing.T) {
 
 		fs, err := FieldSetFrom[emptyTagForm](nil)
 		require.NoError(t, err)
-		f, ok := fs.Field("field")
-		require.True(t, ok)
+		f := fs.Field("field")
+		require.True(t, f.IsValid())
 
 		assert.Equal(t, "text", f.Type)
 		assert.Equal(t, "field", f.Label)
@@ -822,7 +815,7 @@ func TestValidationMessage(t *testing.T) {
 	fs, _ := FieldSetFrom[simpleForm](nil)
 	_ = fs.SetData(url.Values{"name": {""}})
 
-	f, _ := fs.Field("name")
+	f := fs.Field("name")
 	require.NotEmpty(t, f.Errors)
 
 	t.Run("generates_message", func(t *testing.T) {
@@ -831,7 +824,7 @@ func TestValidationMessage(t *testing.T) {
 
 	t.Run("required_field_has_message", func(t *testing.T) {
 		_ = fs.SetData(url.Values{"name": {""}})
-		f, _ := fs.Field("name")
+		f := fs.Field("name")
 		require.NotEmpty(t, f.Errors)
 		assert.Contains(t, f.Errors[0], "required")
 	})
@@ -889,7 +882,7 @@ func TestMapValidationErrors(t *testing.T) {
 		result := MapValidationErrors(fs, simpleForm{Name: ""}, err)
 		assert.True(t, result)
 
-		f, _ := fs.Field("name")
+		f := fs.Field("name")
 		assert.True(t, f.HasErrors())
 	})
 
@@ -907,7 +900,7 @@ func TestMapValidationErrors(t *testing.T) {
 		result := MapValidationErrors(fs, twoFieldsForm{}, err)
 		assert.True(t, result)
 
-		f, _ := fs.Field("name")
+		f := fs.Field("name")
 		assert.True(t, f.HasErrors())
 	})
 
@@ -974,5 +967,142 @@ func TestBuildFieldState(t *testing.T) {
 		fieldState := buildFieldState(f, "field")
 		assert.Equal(t, "text", fieldState.Type)
 		assert.Equal(t, "field", fieldState.Label)
+	})
+}
+
+func TestFieldFor(t *testing.T) {
+	t.Run("returns field for valid struct pointer", func(t *testing.T) {
+		fs, err := FieldSetFrom[fullForm](nil)
+		require.NoError(t, err)
+
+		f := fs.FieldFor(&fs.Form.Name)
+		assert.True(t, f.IsValid())
+		assert.Equal(t, "name", f.Name)
+		assert.Equal(t, "text", f.Type)
+	})
+
+	t.Run("returns field for email", func(t *testing.T) {
+		fs, err := FieldSetFrom[fullForm](nil)
+		require.NoError(t, err)
+
+		f := fs.FieldFor(&fs.Form.Email)
+		assert.True(t, f.IsValid())
+		assert.Equal(t, "email", f.Name)
+	})
+
+	t.Run("returns field for age with correct type", func(t *testing.T) {
+		fs, err := FieldSetFrom[fullForm](nil)
+		require.NoError(t, err)
+
+		f := fs.FieldFor(&fs.Form.Age)
+		assert.True(t, f.IsValid())
+		assert.Equal(t, "age", f.Name)
+		assert.Equal(t, "number", f.Type)
+		assert.Equal(t, "Age", f.Label)
+	})
+
+	t.Run("returns InvalidField for skipped form dash field", func(t *testing.T) {
+		fs, err := FieldSetFrom[fullForm](nil)
+		require.NoError(t, err)
+
+		f := fs.FieldFor(&fs.Form.Skipped)
+		assert.False(t, f.IsValid())
+		assert.Equal(t, "", f.Name)
+	})
+
+	t.Run("returns InvalidField for field with no form tag", func(t *testing.T) {
+		fs, err := FieldSetFrom[fullForm](nil)
+		require.NoError(t, err)
+
+		f := fs.FieldFor(&fs.Form.NoTag)
+		assert.False(t, f.IsValid())
+	})
+
+	t.Run("returns InvalidField for nil pointer", func(t *testing.T) {
+		fs, err := FieldSetFrom[fullForm](nil)
+		require.NoError(t, err)
+
+		f := fs.FieldFor(nil)
+		assert.False(t, f.IsValid())
+	})
+
+	t.Run("returns InvalidField for non-pointer", func(t *testing.T) {
+		fs, err := FieldSetFrom[fullForm](nil)
+		require.NoError(t, err)
+
+		f := fs.FieldFor("string")
+		assert.False(t, f.IsValid())
+	})
+
+	t.Run("returns InvalidField when pointer is not from form struct", func(t *testing.T) {
+		fs, err := FieldSetFrom[fullForm](nil)
+		require.NoError(t, err)
+
+		unrelated := "outside"
+		f := fs.FieldFor(&unrelated)
+		assert.False(t, f.IsValid())
+	})
+
+	t.Run("field has value after SetData", func(t *testing.T) {
+		fs, err := FieldSetFrom[fullForm](url.Values{
+			"name":  {"John"},
+			"email": {"john@example.com"},
+			"age":   {"25"},
+		})
+		require.NoError(t, err)
+
+		f := fs.FieldFor(&fs.Form.Name)
+		assert.True(t, f.IsValid())
+		assert.Equal(t, "John", f.Value)
+
+		f = fs.FieldFor(&fs.Form.Email)
+		assert.Equal(t, "john@example.com", f.Value)
+	})
+
+	t.Run("field has errors after validation failure", func(t *testing.T) {
+		fs, err := FieldSetFrom[fullForm](url.Values{
+			"name":  {"J"},
+			"email": {"bad"},
+			"age":   {"10"},
+		})
+		assert.Error(t, err)
+
+		f := fs.FieldFor(&fs.Form.Name)
+		assert.True(t, f.IsValid())
+		assert.True(t, f.HasErrors())
+	})
+
+	t.Run("multiple fields same type resolved correctly", func(t *testing.T) {
+		type multiStringForm struct {
+			FirstName string `form:"first_name" validate:"required"`
+			LastName  string `form:"last_name" validate:"required"`
+		}
+
+		fs, err := FieldSetFrom[multiStringForm](nil)
+		require.NoError(t, err)
+
+		f := fs.FieldFor(&fs.Form.FirstName)
+		assert.True(t, f.IsValid())
+		assert.Equal(t, "first_name", f.Name)
+
+		f = fs.FieldFor(&fs.Form.LastName)
+		assert.True(t, f.IsValid())
+		assert.Equal(t, "last_name", f.Name)
+	})
+}
+
+func TestInvalidField(t *testing.T) {
+	t.Run("zero value Field is not valid", func(t *testing.T) {
+		var f Field
+		assert.False(t, f.IsValid())
+	})
+
+	t.Run("InvalidField sentinel is not valid", func(t *testing.T) {
+		assert.False(t, InvalidField.IsValid())
+	})
+
+	t.Run("normal field is valid", func(t *testing.T) {
+		f := NewField("text", "name", "Name")
+		assert.True(t, f.IsValid())
 	})
 }

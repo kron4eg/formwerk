@@ -34,9 +34,40 @@ func (fs *FieldSet[T]) Add(f Field) {
 	}
 }
 
-func (fs *FieldSet[T]) Field(name string) (Field, bool) {
+func (fs *FieldSet[T]) Field(name string) Field {
 	f, ok := fs.fields[name]
-	return f, ok
+	if !ok {
+		return InvalidField
+	}
+	return f
+}
+
+func (fs *FieldSet[T]) FieldFor(fieldPtr any) Field {
+	ptrVal := reflect.ValueOf(fieldPtr)
+	if ptrVal.Kind() != reflect.Pointer || ptrVal.IsNil() {
+		return InvalidField
+	}
+
+	formPtr := reflect.ValueOf(&fs.Form).Pointer()
+	fieldAddr := ptrVal.Pointer()
+	if fieldAddr < formPtr {
+		return InvalidField
+	}
+
+	offset := fieldAddr - formPtr
+	tt := reflect.TypeFor[T]()
+
+	for f := range tt.Fields() {
+		if f.Offset == offset {
+			formTag := f.Tag.Get("form")
+			if formTag == "" || formTag == "-" {
+				return InvalidField
+			}
+			field, _ := fs.fields[formTag]
+			return field
+		}
+	}
+	return InvalidField
 }
 
 func (fs *FieldSet[T]) AddFieldError(name string, err string) {
