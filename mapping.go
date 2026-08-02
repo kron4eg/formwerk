@@ -24,12 +24,12 @@ var fieldTagSetters = map[string]fieldTagSetter{
 			fs.Rows = 0
 		}
 	},
-	"accept":       func(fs *Field, val string) { fs.Accept = val },
-	"min":          func(fs *Field, val string) { fs.Min = val },
-	"max":          func(fs *Field, val string) { fs.Max = val },
-	"step":         func(fs *Field, val string) { fs.Step = val },
-	"pattern":      func(fs *Field, val string) { fs.Pattern = val },
-	"multiple":     func(fs *Field, val string) { fs.Multiple = val != "false" },
+	"accept":   func(fs *Field, val string) { fs.Accept = val },
+	"min":      func(fs *Field, val string) { fs.Min = val },
+	"max":      func(fs *Field, val string) { fs.Max = val },
+	"step":     func(fs *Field, val string) { fs.Step = val },
+	"pattern":  func(fs *Field, val string) { fs.Pattern = val },
+	"multiple": func(fs *Field, val string) { fs.Multiple = val != "false" },
 }
 
 func applyFieldTag(fs *Field, tag string) {
@@ -62,12 +62,12 @@ func MapValidationErrors[T any](fieldset *FieldSet[T], data any, err error) bool
 		rt = rt.Elem()
 	}
 
-	fieldMap := make(map[string]string)
-	for f := range rt.Fields() {
-		if formTag := f.Tag.Get("form"); formTag != "" && formTag != "-" {
-			fieldMap[f.Name] = formTag
-		}
+	meta := getOrBuildStructMeta(rt)
+	if meta == nil {
+		return false
 	}
+
+	fieldMap := meta.structToForm
 
 	mapped := false
 	for _, ve := range validationErrors {

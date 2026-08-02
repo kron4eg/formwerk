@@ -171,7 +171,7 @@ func TestSetData(t *testing.T) {
 		err := fs.SetData(vals)
 
 		assert.Error(t, err)
-		assert.False(t, fs.Submitted())
+		assert.True(t, fs.Submitted())
 		assert.False(t, fs.Valid())
 	})
 

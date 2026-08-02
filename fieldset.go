@@ -55,19 +55,20 @@ func (fs *FieldSet[T]) FieldFor(fieldPtr any) Field {
 	}
 
 	offset := fieldAddr - formPtr
-	tt := reflect.TypeFor[T]()
 
-	for f := range tt.Fields() {
-		if f.Offset == offset {
-			formTag := f.Tag.Get("form")
-			if formTag == "" || formTag == "-" {
-				return InvalidField
-			}
-			field, _ := fs.fields[formTag]
-			return field
-		}
+	tt := reflect.TypeFor[T]()
+	meta := getOrBuildStructMeta(tt)
+	if meta == nil {
+		return InvalidField
 	}
-	return InvalidField
+
+	formTag, ok := meta.offsetToTag[offset]
+	if !ok {
+		return InvalidField
+	}
+
+	field, _ := fs.fields[formTag]
+	return field
 }
 
 func (fs *FieldSet[T]) AddFieldError(name string, err string) {
@@ -88,8 +89,10 @@ func (fs *FieldSet[T]) Fields() []Field {
 }
 
 func (fs *FieldSet[T]) SetData(values url.Values) error {
+	fs.submitted = true
 	decoded, err := Decode[T](values)
 	if err != nil {
+		fs.AddFormError(err.Error())
 		return err
 	}
 
@@ -108,8 +111,6 @@ func (fs *FieldSet[T]) SetData(values url.Values) error {
 		f.Values = values[f.Name]
 		fs.fields[f.Name] = f
 	}
-
-	fs.submitted = true
 
 	errs := Validate(fs.Form)
 	MapValidationErrors(fs, fs.Form, errs)
@@ -153,19 +154,18 @@ func (fs *FieldSet[T]) populateFileNames(val *T) {
 	rt := reflect.TypeOf(val).Elem()
 	rv := reflect.ValueOf(val).Elem()
 
-	for i := range rt.NumField() {
-		sf := rt.Field(i)
-		formTag := sf.Tag.Get("form")
-		if formTag == "" || formTag == "-" {
-			continue
-		}
+	meta := getOrBuildStructMeta(rt)
+	if meta == nil {
+		return
+	}
 
-		field, ok := fs.fields[formTag]
+	for _, entry := range meta.fileIndices {
+		field, ok := fs.fields[entry.formTag]
 		if !ok || field.Type != "file" {
 			continue
 		}
 
-		fv := rv.Field(i)
+		fv := rv.Field(entry.index)
 		if !fv.CanSet() {
 			continue
 		}
@@ -250,20 +250,13 @@ func FieldSetFrom[T any](values url.Values) (*FieldSet[T], error) {
 		return fs, nil
 	}
 
-	for f := range rt.Fields() {
-		formTag := f.Tag.Get("form")
-		if formTag == "" || formTag == "-" {
-			continue
-		}
-
-		fieldState := buildFieldState(f, formTag)
-		fs.Add(*fieldState)
+	meta := getOrBuildStructMeta(rt)
+	for _, f := range meta.fields {
+		fs.Add(cloneField(f))
 	}
 
 	if len(values) > 0 {
-		if err := fs.SetData(values); err != nil {
-			return fs, err
-		}
+		return fs, fs.SetData(values)
 	}
 
 	return fs, nil
