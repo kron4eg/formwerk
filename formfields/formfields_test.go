@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/PuerkitoBio/goquery"
 	"github.com/a-h/templ"
 	"github.com/kron4eg/formwerk"
 	"github.com/stretchr/testify/assert"
@@ -17,6 +18,13 @@ func renderToString(t *testing.T, c templ.Component) string {
 	var buf strings.Builder
 	require.NoError(t, c.Render(context.Background(), &buf))
 	return buf.String()
+}
+
+func htmlDoc(t *testing.T, html string) *goquery.Document {
+	t.Helper()
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(html))
+	require.NoError(t, err)
+	return doc
 }
 
 func field(name, typ string) formwerk.Field {
@@ -34,61 +42,70 @@ func TestTextField(t *testing.T) {
 		f := field("username", "text")
 		f.Value = "john"
 		html := renderToString(t, TextField(f))
-		assert.Contains(t, html, `<input type="text"`)
-		assert.Contains(t, html, `name="username"`)
-		assert.Contains(t, html, `id="username"`)
-		assert.Contains(t, html, `value="john"`)
-		assert.Contains(t, html, `<div class="form-field">`)
-		assert.NotContains(t, html, `<label`)
-		assert.NotContains(t, html, `aria-invalid`)
-		assert.NotContains(t, html, `form-error`)
-		assert.NotContains(t, html, `form-help`)
+		doc := htmlDoc(t, html)
+		assert.NotZero(t, doc.Find(`input[type="text"]`).Length())
+		assert.Equal(t, "username", doc.Find(`input[type="text"]`).AttrOr("name", ""))
+		assert.Equal(t, "username", doc.Find(`input[type="text"]`).AttrOr("id", ""))
+		assert.Equal(t, "john", doc.Find(`input[type="text"]`).AttrOr("value", ""))
+		assert.NotZero(t, doc.Find(`div.form-field`).Length())
+		assert.Zero(t, doc.Find("label").Length())
+		assert.Equal(t, "", doc.Find(`input[type="text"]`).AttrOr("aria-invalid", ""))
+		assert.Zero(t, doc.Find(".form-error").Length())
+		assert.Zero(t, doc.Find(".form-help").Length())
 	})
 
 	t.Run("with_label", func(t *testing.T) {
 		f := fieldWithLabel("username", "text", "Username")
 		html := renderToString(t, TextField(f))
-		assert.Contains(t, html, `<label for="username">Username</label>`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "Username", doc.Find(`label[for="username"]`).Text())
 	})
 
 	t.Run("required", func(t *testing.T) {
 		f := field("username", "text")
 		f.Required = true
 		html := renderToString(t, TextField(f))
-		assert.Contains(t, html, " required")
+		doc := htmlDoc(t, html)
+		_, ok := doc.Find(`input[type="text"]`).Attr("required")
+		assert.True(t, ok)
 	})
 
 	t.Run("placeholder", func(t *testing.T) {
 		f := field("username", "text")
 		f.Placeholder = "Enter name"
 		html := renderToString(t, TextField(f))
-		assert.Contains(t, html, `placeholder="Enter name"`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "Enter name", doc.Find(`input[type="text"]`).AttrOr("placeholder", ""))
 	})
 
 	t.Run("placeholder_empty", func(t *testing.T) {
 		f := field("username", "text")
 		html := renderToString(t, TextField(f))
-		assert.NotContains(t, html, "placeholder=")
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find(`input[type="text"]`).AttrOr("placeholder", ""))
 	})
 
 	t.Run("autocomplete", func(t *testing.T) {
 		f := field("username", "text")
 		f.Autocomplete = "username"
 		html := renderToString(t, TextField(f))
-		assert.Contains(t, html, `autocomplete="username"`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "username", doc.Find(`input[type="text"]`).AttrOr("autocomplete", ""))
 	})
 
 	t.Run("autocomplete_empty", func(t *testing.T) {
 		f := field("username", "text")
 		html := renderToString(t, TextField(f))
-		assert.NotContains(t, html, "autocomplete=")
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find(`input[type="text"]`).AttrOr("autocomplete", ""))
 	})
 
 	t.Run("pattern", func(t *testing.T) {
 		f := field("username", "text")
 		f.Pattern = "[a-z]+"
 		html := renderToString(t, TextField(f))
-		assert.Contains(t, html, `pattern="[a-z]+"`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "[a-z]+", doc.Find(`input[type="text"]`).AttrOr("pattern", ""))
 	})
 
 	t.Run("min_max_step", func(t *testing.T) {
@@ -97,55 +114,62 @@ func TestTextField(t *testing.T) {
 		f.Max = "10"
 		f.Step = "2"
 		html := renderToString(t, TextField(f))
-		assert.Contains(t, html, `min="1"`)
-		assert.Contains(t, html, `max="10"`)
-		assert.Contains(t, html, `step="2"`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "1", doc.Find(`input[type="text"]`).AttrOr("min", ""))
+		assert.Equal(t, "10", doc.Find(`input[type="text"]`).AttrOr("max", ""))
+		assert.Equal(t, "2", doc.Find(`input[type="text"]`).AttrOr("step", ""))
 	})
 
 	t.Run("min_max_step_empty", func(t *testing.T) {
 		f := field("qty", "text")
 		html := renderToString(t, TextField(f))
-		assert.NotContains(t, html, "min=")
-		assert.NotContains(t, html, "max=")
-		assert.NotContains(t, html, "step=")
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find(`input[type="text"]`).AttrOr("min", ""))
+		assert.Equal(t, "", doc.Find(`input[type="text"]`).AttrOr("max", ""))
+		assert.Equal(t, "", doc.Find(`input[type="text"]`).AttrOr("step", ""))
 	})
 
 	t.Run("with_help", func(t *testing.T) {
 		f := field("username", "text")
 		f.HelpText = "Enter your username"
 		html := renderToString(t, TextField(f))
-		assert.Contains(t, html, `<p class="form-help" id="username-help">Enter your username</p>`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "Enter your username", doc.Find(`p.form-help[id="username-help"]`).Text())
 	})
 
 	t.Run("with_errors", func(t *testing.T) {
 		f := field("username", "text")
 		f.Errors = []string{"Required field"}
 		html := renderToString(t, TextField(f))
-		assert.Contains(t, html, `aria-invalid="true"`)
-		assert.Contains(t, html, `aria-describedby="username-error"`)
-		assert.Contains(t, html, `<p class="form-error" id="username-error" role="alert">Required field</p>`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "true", doc.Find(`input[type="text"]`).AttrOr("aria-invalid", ""))
+		assert.Equal(t, "username-error", doc.Find(`input[type="text"]`).AttrOr("aria-describedby", ""))
+		assert.Equal(t, "Required field", doc.Find(`p.form-error[id="username-error"][role="alert"]`).Text())
 	})
 
 	t.Run("with_errors_no_errors", func(t *testing.T) {
 		f := field("username", "text")
 		html := renderToString(t, TextField(f))
-		assert.NotContains(t, html, `aria-invalid`)
-		assert.NotContains(t, html, `form-error`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find(`input[type="text"]`).AttrOr("aria-invalid", ""))
+		assert.Zero(t, doc.Find(".form-error").Length())
 	})
 
 	t.Run("custom_attrs_nil", func(t *testing.T) {
 		f := field("username", "text")
 		f.Attrs = nil
 		html := renderToString(t, TextField(f))
-		assert.NotContains(t, html, "data-custom")
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find(`input[type="text"]`).AttrOr("data-custom", ""))
 	})
 
 	t.Run("custom_attrs", func(t *testing.T) {
 		f := field("username", "text")
 		f.Attrs = map[string]any{"data-test": "value", "data-role": "input"}
 		html := renderToString(t, TextField(f))
-		assert.Contains(t, html, `data-test="value"`)
-		assert.Contains(t, html, `data-role="input"`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "value", doc.Find(`input[type="text"]`).AttrOr("data-test", ""))
+		assert.Equal(t, "input", doc.Find(`input[type="text"]`).AttrOr("data-role", ""))
 	})
 }
 
@@ -154,40 +178,46 @@ func TestEmailField(t *testing.T) {
 		f := fieldWithLabel("email", "email", "Email")
 		f.Value = "a@b.com"
 		html := renderToString(t, EmailField(f))
-		assert.Contains(t, html, `<input type="email"`)
-		assert.Contains(t, html, `name="email"`)
-		assert.Contains(t, html, `value="a@b.com"`)
-		assert.Contains(t, html, `<label for="email">Email</label>`)
-		assert.Contains(t, html, `<div class="form-field">`)
+		doc := htmlDoc(t, html)
+		assert.NotZero(t, doc.Find(`input[type="email"]`).Length())
+		assert.Equal(t, "email", doc.Find(`input[type="email"]`).AttrOr("name", ""))
+		assert.Equal(t, "a@b.com", doc.Find(`input[type="email"]`).AttrOr("value", ""))
+		assert.Equal(t, "Email", doc.Find(`label[for="email"]`).Text())
+		assert.NotZero(t, doc.Find(`div.form-field`).Length())
 	})
 
 	t.Run("required", func(t *testing.T) {
 		f := field("email", "email")
 		f.Required = true
 		html := renderToString(t, EmailField(f))
-		assert.Contains(t, html, " required")
+		doc := htmlDoc(t, html)
+		_, ok := doc.Find(`input[type="email"]`).Attr("required")
+		assert.True(t, ok)
 	})
 
 	t.Run("placeholder", func(t *testing.T) {
 		f := field("email", "email")
 		f.Placeholder = "you@example.com"
 		html := renderToString(t, EmailField(f))
-		assert.Contains(t, html, `placeholder="you@example.com"`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "you@example.com", doc.Find(`input[type="email"]`).AttrOr("placeholder", ""))
 	})
 
 	t.Run("with_errors", func(t *testing.T) {
 		f := field("email", "email")
 		f.Errors = []string{"Invalid email"}
 		html := renderToString(t, EmailField(f))
-		assert.Contains(t, html, `aria-invalid="true"`)
-		assert.Contains(t, html, `<p class="form-error" id="email-error" role="alert">Invalid email</p>`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "true", doc.Find(`input[type="email"]`).AttrOr("aria-invalid", ""))
+		assert.Equal(t, "Invalid email", doc.Find(`p.form-error[id="email-error"][role="alert"]`).Text())
 	})
 
 	t.Run("with_help", func(t *testing.T) {
 		f := field("email", "email")
 		f.HelpText = "We won't spam you"
 		html := renderToString(t, EmailField(f))
-		assert.Contains(t, html, `We won&#39;t spam you`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "We won't spam you", doc.Find("p.form-help").Text())
 	})
 }
 
@@ -195,39 +225,45 @@ func TestPasswordField(t *testing.T) {
 	t.Run("basic", func(t *testing.T) {
 		f := fieldWithLabel("password", "password", "Password")
 		html := renderToString(t, PasswordField(f))
-		assert.Contains(t, html, `<input type="password"`)
-		assert.Contains(t, html, `name="password"`)
-		assert.Contains(t, html, `<label for="password">Password</label>`)
-		assert.NotContains(t, html, `value=`)
+		doc := htmlDoc(t, html)
+		assert.NotZero(t, doc.Find(`input[type="password"]`).Length())
+		assert.Equal(t, "password", doc.Find(`input[type="password"]`).AttrOr("name", ""))
+		assert.Equal(t, "Password", doc.Find(`label[for="password"]`).Text())
+		assert.Equal(t, "", doc.Find(`input[type="password"]`).AttrOr("value", ""))
 	})
 
 	t.Run("required", func(t *testing.T) {
 		f := field("password", "password")
 		f.Required = true
 		html := renderToString(t, PasswordField(f))
-		assert.Contains(t, html, " required")
+		doc := htmlDoc(t, html)
+		_, ok := doc.Find(`input[type="password"]`).Attr("required")
+		assert.True(t, ok)
 	})
 
 	t.Run("placeholder", func(t *testing.T) {
 		f := field("password", "password")
 		f.Placeholder = "Min 8 characters"
 		html := renderToString(t, PasswordField(f))
-		assert.Contains(t, html, `placeholder="Min 8 characters"`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "Min 8 characters", doc.Find(`input[type="password"]`).AttrOr("placeholder", ""))
 	})
 
 	t.Run("autocomplete", func(t *testing.T) {
 		f := field("password", "password")
 		f.Autocomplete = "current-password"
 		html := renderToString(t, PasswordField(f))
-		assert.Contains(t, html, `autocomplete="current-password"`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "current-password", doc.Find(`input[type="password"]`).AttrOr("autocomplete", ""))
 	})
 
 	t.Run("with_errors", func(t *testing.T) {
 		f := field("password", "password")
 		f.Errors = []string{"Too short"}
 		html := renderToString(t, PasswordField(f))
-		assert.Contains(t, html, `aria-invalid="true"`)
-		assert.Contains(t, html, `<p class="form-error" id="password-error" role="alert">Too short</p>`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "true", doc.Find(`input[type="password"]`).AttrOr("aria-invalid", ""))
+		assert.Equal(t, "Too short", doc.Find(`p.form-error[id="password-error"][role="alert"]`).Text())
 	})
 }
 
@@ -236,10 +272,11 @@ func TestNumberField(t *testing.T) {
 		f := fieldWithLabel("age", "number", "Age")
 		f.Value = "25"
 		html := renderToString(t, NumberField(f))
-		assert.Contains(t, html, `<input type="number"`)
-		assert.Contains(t, html, `name="age"`)
-		assert.Contains(t, html, `value="25"`)
-		assert.Contains(t, html, `<label for="age">Age</label>`)
+		doc := htmlDoc(t, html)
+		assert.NotZero(t, doc.Find(`input[type="number"]`).Length())
+		assert.Equal(t, "age", doc.Find(`input[type="number"]`).AttrOr("name", ""))
+		assert.Equal(t, "25", doc.Find(`input[type="number"]`).AttrOr("value", ""))
+		assert.Equal(t, "Age", doc.Find(`label[for="age"]`).Text())
 	})
 
 	t.Run("min_max_step", func(t *testing.T) {
@@ -248,31 +285,36 @@ func TestNumberField(t *testing.T) {
 		f.Max = "120"
 		f.Step = "1"
 		html := renderToString(t, NumberField(f))
-		assert.Contains(t, html, `min="18"`)
-		assert.Contains(t, html, `max="120"`)
-		assert.Contains(t, html, `step="1"`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "18", doc.Find(`input[type="number"]`).AttrOr("min", ""))
+		assert.Equal(t, "120", doc.Find(`input[type="number"]`).AttrOr("max", ""))
+		assert.Equal(t, "1", doc.Find(`input[type="number"]`).AttrOr("step", ""))
 	})
 
 	t.Run("required", func(t *testing.T) {
 		f := field("age", "number")
 		f.Required = true
 		html := renderToString(t, NumberField(f))
-		assert.Contains(t, html, " required")
+		doc := htmlDoc(t, html)
+		_, ok := doc.Find(`input[type="number"]`).Attr("required")
+		assert.True(t, ok)
 	})
 
 	t.Run("placeholder", func(t *testing.T) {
 		f := field("age", "number")
 		f.Placeholder = "Your age"
 		html := renderToString(t, NumberField(f))
-		assert.Contains(t, html, `placeholder="Your age"`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "Your age", doc.Find(`input[type="number"]`).AttrOr("placeholder", ""))
 	})
 
 	t.Run("with_errors", func(t *testing.T) {
 		f := field("age", "number")
 		f.Errors = []string{"Must be at least 18"}
 		html := renderToString(t, NumberField(f))
-		assert.Contains(t, html, `aria-invalid="true"`)
-		assert.Contains(t, html, `<p class="form-error" id="age-error" role="alert">Must be at least 18</p>`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "true", doc.Find(`input[type="number"]`).AttrOr("aria-invalid", ""))
+		assert.Equal(t, "Must be at least 18", doc.Find(`p.form-error[id="age-error"][role="alert"]`).Text())
 	})
 }
 
@@ -281,10 +323,11 @@ func TestDateField(t *testing.T) {
 		f := fieldWithLabel("dob", "date", "Date of Birth")
 		f.Value = "2024-01-15"
 		html := renderToString(t, DateField(f))
-		assert.Contains(t, html, `<input type="date"`)
-		assert.Contains(t, html, `name="dob"`)
-		assert.Contains(t, html, `value="2024-01-15"`)
-		assert.Contains(t, html, `<label for="dob">Date of Birth</label>`)
+		doc := htmlDoc(t, html)
+		assert.NotZero(t, doc.Find(`input[type="date"]`).Length())
+		assert.Equal(t, "dob", doc.Find(`input[type="date"]`).AttrOr("name", ""))
+		assert.Equal(t, "2024-01-15", doc.Find(`input[type="date"]`).AttrOr("value", ""))
+		assert.Equal(t, "Date of Birth", doc.Find(`label[for="dob"]`).Text())
 	})
 
 	t.Run("min_max", func(t *testing.T) {
@@ -292,15 +335,18 @@ func TestDateField(t *testing.T) {
 		f.Min = "1900-01-01"
 		f.Max = "2024-12-31"
 		html := renderToString(t, DateField(f))
-		assert.Contains(t, html, `min="1900-01-01"`)
-		assert.Contains(t, html, `max="2024-12-31"`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "1900-01-01", doc.Find(`input[type="date"]`).AttrOr("min", ""))
+		assert.Equal(t, "2024-12-31", doc.Find(`input[type="date"]`).AttrOr("max", ""))
 	})
 
 	t.Run("required", func(t *testing.T) {
 		f := field("dob", "date")
 		f.Required = true
 		html := renderToString(t, DateField(f))
-		assert.Contains(t, html, " required")
+		doc := htmlDoc(t, html)
+		_, ok := doc.Find(`input[type="date"]`).Attr("required")
+		assert.True(t, ok)
 	})
 
 	t.Run("no_placeholder_autocomplete", func(t *testing.T) {
@@ -308,23 +354,26 @@ func TestDateField(t *testing.T) {
 		f.Placeholder = "ignored"
 		f.Autocomplete = "ignored"
 		html := renderToString(t, DateField(f))
-		assert.NotContains(t, html, "placeholder=")
-		assert.NotContains(t, html, "autocomplete=")
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find(`input[type="date"]`).AttrOr("placeholder", ""))
+		assert.Equal(t, "", doc.Find(`input[type="date"]`).AttrOr("autocomplete", ""))
 	})
 
 	t.Run("with_errors", func(t *testing.T) {
 		f := field("dob", "date")
 		f.Errors = []string{"Invalid date"}
 		html := renderToString(t, DateField(f))
-		assert.Contains(t, html, `aria-invalid="true"`)
-		assert.Contains(t, html, `<p class="form-error" id="dob-error" role="alert">Invalid date</p>`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "true", doc.Find(`input[type="date"]`).AttrOr("aria-invalid", ""))
+		assert.Equal(t, "Invalid date", doc.Find(`p.form-error[id="dob-error"][role="alert"]`).Text())
 	})
 
 	t.Run("custom_attrs_nil", func(t *testing.T) {
 		f := field("dob", "date")
 		f.Attrs = nil
 		html := renderToString(t, DateField(f))
-		assert.NotContains(t, html, "fs.Attrs")
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find("div.form-field").AttrOr("data-custom", ""))
 	})
 }
 
@@ -336,10 +385,11 @@ func TestSelectField(t *testing.T) {
 			{Value: "uk", Label: "United Kingdom"},
 		}
 		html := renderToString(t, SelectField(f))
-		assert.Contains(t, html, `<select name="country"`)
-		assert.Contains(t, html, `<label for="country">Country</label>`)
-		assert.Contains(t, html, `<option value="us">United States</option>`)
-		assert.Contains(t, html, `<option value="uk">United Kingdom</option>`)
+		doc := htmlDoc(t, html)
+		assert.NotZero(t, doc.Find(`select[name="country"]`).Length())
+		assert.Equal(t, "Country", doc.Find(`label[for="country"]`).Text())
+		assert.Equal(t, "United States", doc.Find(`option[value="us"]`).Text())
+		assert.Equal(t, "United Kingdom", doc.Find(`option[value="uk"]`).Text())
 	})
 
 	t.Run("selected", func(t *testing.T) {
@@ -350,22 +400,29 @@ func TestSelectField(t *testing.T) {
 			{Value: "uk", Label: "United Kingdom"},
 		}
 		html := renderToString(t, SelectField(f))
-		assert.NotContains(t, html, `<option value="us" selected>`)
-		assert.Contains(t, html, `<option value="uk" selected>`)
+		doc := htmlDoc(t, html)
+		_, selected := doc.Find(`option[value="us"]`).Attr("selected")
+		assert.False(t, selected)
+		_, selected = doc.Find(`option[value="uk"]`).Attr("selected")
+		assert.True(t, selected)
 	})
 
 	t.Run("required", func(t *testing.T) {
 		f := field("country", "select")
 		f.Required = true
 		html := renderToString(t, SelectField(f))
-		assert.Contains(t, html, " required")
+		doc := htmlDoc(t, html)
+		_, ok := doc.Find(`select[name="country"]`).Attr("required")
+		assert.True(t, ok)
 	})
 
 	t.Run("multiple", func(t *testing.T) {
 		f := field("country", "select")
 		f.Multiple = true
 		html := renderToString(t, SelectField(f))
-		assert.Contains(t, html, " multiple")
+		doc := htmlDoc(t, html)
+		_, ok := doc.Find(`select[name="country"]`).Attr("multiple")
+		assert.True(t, ok)
 	})
 
 	t.Run("multiple_selected_values", func(t *testing.T) {
@@ -378,38 +435,45 @@ func TestSelectField(t *testing.T) {
 			{Value: "blue", Label: "Blue"},
 		}
 		html := renderToString(t, SelectField(f))
-		assert.Contains(t, html, `<option value="red" selected>Red</option>`)
-		assert.Contains(t, html, `<option value="blue" selected>Blue</option>`)
-		assert.NotContains(t, html, `<option value="green" selected`)
+		doc := htmlDoc(t, html)
+		_, selected := doc.Find(`option[value="red"]`).Attr("selected")
+		assert.True(t, selected)
+		_, selected = doc.Find(`option[value="blue"]`).Attr("selected")
+		assert.True(t, selected)
+		_, selected = doc.Find(`option[value="green"]`).Attr("selected")
+		assert.False(t, selected)
 	})
 
 	t.Run("multiple_false", func(t *testing.T) {
 		f := field("country", "select")
 		html := renderToString(t, SelectField(f))
-		assert.NotContains(t, html, "multiple=")
-		assert.NotContains(t, html, " multiple")
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find(`select[name="country"]`).AttrOr("multiple", ""))
 	})
 
 	t.Run("with_errors", func(t *testing.T) {
 		f := field("country", "select")
 		f.Errors = []string{"Please select a country"}
 		html := renderToString(t, SelectField(f))
-		assert.Contains(t, html, `aria-invalid="true"`)
-		assert.Contains(t, html, `<p class="form-error" id="country-error" role="alert">Please select a country</p>`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "true", doc.Find(`select[name="country"]`).AttrOr("aria-invalid", ""))
+		assert.Equal(t, "Please select a country", doc.Find(`p.form-error[id="country-error"][role="alert"]`).Text())
 	})
 
 	t.Run("empty_options", func(t *testing.T) {
 		f := field("country", "select")
 		html := renderToString(t, SelectField(f))
-		assert.Contains(t, html, `<select name="country"`)
-		assert.NotContains(t, html, `<option`)
+		doc := htmlDoc(t, html)
+		assert.NotZero(t, doc.Find(`select[name="country"]`).Length())
+		assert.Zero(t, doc.Find("option").Length())
 	})
 
 	t.Run("custom_attrs_nil", func(t *testing.T) {
 		f := field("country", "select")
 		f.Attrs = nil
 		html := renderToString(t, SelectField(f))
-		assert.NotContains(t, html, "fs.Attrs")
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find("div.form-field").AttrOr("data-custom", ""))
 	})
 }
 
@@ -418,57 +482,67 @@ func TestTextareaField(t *testing.T) {
 		f := fieldWithLabel("bio", "textarea", "Bio")
 		f.Value = "Hello world"
 		html := renderToString(t, TextareaField(f))
-		assert.Contains(t, html, `<textarea name="bio"`)
-		assert.Contains(t, html, `<label for="bio">Bio</label>`)
-		assert.Contains(t, html, `>Hello world</textarea>`)
+		doc := htmlDoc(t, html)
+		assert.NotZero(t, doc.Find(`textarea[name="bio"]`).Length())
+		assert.Equal(t, "Bio", doc.Find(`label[for="bio"]`).Text())
+		assert.Equal(t, "Hello world", doc.Find(`textarea[name="bio"]`).Text())
 	})
 
 	t.Run("rows", func(t *testing.T) {
 		f := field("bio", "textarea")
 		f.Rows = 5
 		html := renderToString(t, TextareaField(f))
-		assert.Contains(t, html, `rows="5"`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "5", doc.Find(`textarea[name="bio"]`).AttrOr("rows", ""))
 	})
 
 	t.Run("rows_zero", func(t *testing.T) {
 		f := field("bio", "textarea")
 		html := renderToString(t, TextareaField(f))
-		assert.NotContains(t, html, "rows=")
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find(`textarea[name="bio"]`).AttrOr("rows", ""))
 	})
 
 	t.Run("required", func(t *testing.T) {
 		f := field("bio", "textarea")
 		f.Required = true
 		html := renderToString(t, TextareaField(f))
-		assert.Contains(t, html, " required")
+		doc := htmlDoc(t, html)
+		_, ok := doc.Find(`textarea[name="bio"]`).Attr("required")
+		assert.True(t, ok)
 	})
 
 	t.Run("placeholder", func(t *testing.T) {
 		f := field("bio", "textarea")
 		f.Placeholder = "Tell us about yourself"
 		html := renderToString(t, TextareaField(f))
-		assert.Contains(t, html, `placeholder="Tell us about yourself"`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "Tell us about yourself", doc.Find(`textarea[name="bio"]`).AttrOr("placeholder", ""))
 	})
 
 	t.Run("with_errors", func(t *testing.T) {
 		f := field("bio", "textarea")
 		f.Errors = []string{"Bio is too long"}
 		html := renderToString(t, TextareaField(f))
-		assert.Contains(t, html, `aria-invalid="true"`)
-		assert.Contains(t, html, `<p class="form-error" id="bio-error" role="alert">Bio is too long</p>`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "true", doc.Find(`textarea[name="bio"]`).AttrOr("aria-invalid", ""))
+		assert.Equal(t, "Bio is too long", doc.Find(`p.form-error[id="bio-error"][role="alert"]`).Text())
 	})
 
 	t.Run("empty_value", func(t *testing.T) {
 		f := field("bio", "textarea")
 		html := renderToString(t, TextareaField(f))
-		assert.Contains(t, html, `></textarea>`)
+		doc := htmlDoc(t, html)
+		assert.NotZero(t, doc.Find(`textarea[name="bio"]`).Length())
+		assert.Equal(t, "", doc.Find(`textarea[name="bio"]`).Text())
 	})
 
 	t.Run("custom_attrs_nil", func(t *testing.T) {
 		f := field("bio", "textarea")
 		f.Attrs = nil
 		html := renderToString(t, TextareaField(f))
-		assert.NotContains(t, html, "fs.Attrs")
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find("div.form-field").AttrOr("data-custom", ""))
 	})
 }
 
@@ -476,61 +550,73 @@ func TestCheckboxField(t *testing.T) {
 	t.Run("basic", func(t *testing.T) {
 		f := fieldWithLabel("agree", "checkbox", "I agree")
 		html := renderToString(t, CheckboxField(f))
-		assert.Contains(t, html, `<input type="checkbox"`)
-		assert.Contains(t, html, `name="agree"`)
-		assert.Contains(t, html, `value="true"`)
-		assert.Contains(t, html, `<label for="agree">I agree</label>`)
-		assert.Contains(t, html, `<div class="form-field-checkbox">`)
+		doc := htmlDoc(t, html)
+		assert.NotZero(t, doc.Find(`input[type="checkbox"]`).Length())
+		assert.Equal(t, "agree", doc.Find(`input[type="checkbox"]`).AttrOr("name", ""))
+		assert.Equal(t, "true", doc.Find(`input[type="checkbox"]`).AttrOr("value", ""))
+		assert.Equal(t, "I agree", doc.Find(`label[for="agree"]`).Text())
+		assert.NotZero(t, doc.Find(`div.form-field-checkbox`).Length())
 	})
 
 	t.Run("checked", func(t *testing.T) {
 		f := field("agree", "checkbox")
 		f.Value = "true"
 		html := renderToString(t, CheckboxField(f))
-		assert.Contains(t, html, " checked")
+		doc := htmlDoc(t, html)
+		_, ok := doc.Find(`input[type="checkbox"]`).Attr("checked")
+		assert.True(t, ok)
 	})
 
 	t.Run("unchecked", func(t *testing.T) {
 		f := field("agree", "checkbox")
 		html := renderToString(t, CheckboxField(f))
-		assert.NotContains(t, html, "checked")
+		doc := htmlDoc(t, html)
+		_, ok := doc.Find(`input[type="checkbox"]`).Attr("checked")
+		assert.False(t, ok)
 	})
 
 	t.Run("required", func(t *testing.T) {
 		f := field("agree", "checkbox")
 		f.Required = true
 		html := renderToString(t, CheckboxField(f))
-		assert.Contains(t, html, " required")
+		doc := htmlDoc(t, html)
+		_, ok := doc.Find(`input[type="checkbox"]`).Attr("required")
+		assert.True(t, ok)
 	})
 
 	t.Run("label_after_input", func(t *testing.T) {
 		f := fieldWithLabel("agree", "checkbox", "I agree")
 		html := renderToString(t, CheckboxField(f))
+		doc := htmlDoc(t, html)
 		inputIdx := strings.Index(html, `<input type="checkbox"`)
 		labelIdx := strings.Index(html, `<label for="agree"`)
 		assert.True(t, inputIdx < labelIdx, "label should appear after input in checkbox")
+		assert.NotZero(t, doc.Find(`input[type="checkbox"] + label`).Length())
 	})
 
 	t.Run("checkbox_css_class", func(t *testing.T) {
 		f := field("agree", "checkbox")
 		html := renderToString(t, CheckboxField(f))
-		assert.Contains(t, html, "form-checkbox")
-		assert.NotContains(t, html, "form-input")
+		doc := htmlDoc(t, html)
+		assert.NotZero(t, doc.Find(".form-checkbox").Length())
+		assert.Zero(t, doc.Find(".form-input").Length())
 	})
 
 	t.Run("checkbox_css_with_error", func(t *testing.T) {
 		f := field("agree", "checkbox")
 		f.Errors = []string{"Required"}
 		html := renderToString(t, CheckboxField(f))
-		assert.Contains(t, html, `aria-invalid="true"`)
-		assert.Contains(t, html, `<p class="form-error" id="agree-error" role="alert">Required</p>`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "true", doc.Find(`input[type="checkbox"]`).AttrOr("aria-invalid", ""))
+		assert.Equal(t, "Required", doc.Find(`p.form-error[id="agree-error"][role="alert"]`).Text())
 	})
 
 	t.Run("custom_attrs_nil", func(t *testing.T) {
 		f := field("agree", "checkbox")
 		f.Attrs = nil
 		html := renderToString(t, CheckboxField(f))
-		assert.NotContains(t, html, "fs.Attrs")
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find("div.form-field-checkbox").AttrOr("data-custom", ""))
 	})
 }
 
@@ -538,58 +624,67 @@ func TestFileField(t *testing.T) {
 	t.Run("basic", func(t *testing.T) {
 		f := fieldWithLabel("avatar", "file", "Avatar")
 		html := renderToString(t, FileField(f))
-		assert.Contains(t, html, `<input type="file"`)
-		assert.Contains(t, html, `name="avatar"`)
-		assert.Contains(t, html, `<label for="avatar">Avatar</label>`)
+		doc := htmlDoc(t, html)
+		assert.NotZero(t, doc.Find(`input[type="file"]`).Length())
+		assert.Equal(t, "avatar", doc.Find(`input[type="file"]`).AttrOr("name", ""))
+		assert.Equal(t, "Avatar", doc.Find(`label[for="avatar"]`).Text())
 	})
 
 	t.Run("accept", func(t *testing.T) {
 		f := field("avatar", "file")
 		f.Accept = "image/*,.pdf"
 		html := renderToString(t, FileField(f))
-		assert.Contains(t, html, `accept="image/*,.pdf"`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "image/*,.pdf", doc.Find(`input[type="file"]`).AttrOr("accept", ""))
 	})
 
 	t.Run("accept_empty", func(t *testing.T) {
 		f := field("avatar", "file")
 		html := renderToString(t, FileField(f))
-		assert.NotContains(t, html, "accept=")
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find(`input[type="file"]`).AttrOr("accept", ""))
 	})
 
 	t.Run("multiple", func(t *testing.T) {
 		f := field("photos", "file")
 		f.Multiple = true
 		html := renderToString(t, FileField(f))
-		assert.Contains(t, html, " multiple")
+		doc := htmlDoc(t, html)
+		_, ok := doc.Find(`input[type="file"]`).Attr("multiple")
+		assert.True(t, ok)
 	})
 
 	t.Run("multiple_false", func(t *testing.T) {
 		f := field("photos", "file")
 		html := renderToString(t, FileField(f))
-		assert.NotContains(t, html, "multiple=")
-		assert.NotContains(t, html, " multiple")
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find(`input[type="file"]`).AttrOr("multiple", ""))
 	})
 
 	t.Run("required", func(t *testing.T) {
 		f := field("avatar", "file")
 		f.Required = true
 		html := renderToString(t, FileField(f))
-		assert.Contains(t, html, " required")
+		doc := htmlDoc(t, html)
+		_, ok := doc.Find(`input[type="file"]`).Attr("required")
+		assert.True(t, ok)
 	})
 
 	t.Run("with_errors", func(t *testing.T) {
 		f := field("avatar", "file")
 		f.Errors = []string{"File is too large"}
 		html := renderToString(t, FileField(f))
-		assert.Contains(t, html, `aria-invalid="true"`)
-		assert.Contains(t, html, `<p class="form-error" id="avatar-error" role="alert">File is too large</p>`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "true", doc.Find(`input[type="file"]`).AttrOr("aria-invalid", ""))
+		assert.Equal(t, "File is too large", doc.Find(`p.form-error[id="avatar-error"][role="alert"]`).Text())
 	})
 
 	t.Run("no_value_attribute", func(t *testing.T) {
 		f := field("avatar", "file")
 		f.Value = "ignored.txt"
 		html := renderToString(t, FileField(f))
-		assert.NotContains(t, html, `value=`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find(`input[type="file"]`).AttrOr("value", ""))
 	})
 }
 
@@ -598,19 +693,21 @@ func TestHiddenField(t *testing.T) {
 		f := field("csrf", "hidden")
 		f.Value = "token123"
 		html := renderToString(t, HiddenField(f))
-		assert.Contains(t, html, `<input type="hidden"`)
-		assert.Contains(t, html, `name="csrf"`)
-		assert.Contains(t, html, `value="token123"`)
-		assert.NotContains(t, html, `class="form-field"`)
-		assert.NotContains(t, html, `<label`)
-		assert.NotContains(t, html, `form-error`)
+		doc := htmlDoc(t, html)
+		assert.NotZero(t, doc.Find(`input[type="hidden"]`).Length())
+		assert.Equal(t, "csrf", doc.Find(`input[type="hidden"]`).AttrOr("name", ""))
+		assert.Equal(t, "token123", doc.Find(`input[type="hidden"]`).AttrOr("value", ""))
+		assert.Zero(t, doc.Find(".form-field").Length())
+		assert.Zero(t, doc.Find("label").Length())
+		assert.Zero(t, doc.Find(".form-error").Length())
 	})
 
 	t.Run("no_wrapper_no_label", func(t *testing.T) {
 		f := fieldWithLabel("csrf", "hidden", "CSRF")
 		html := renderToString(t, HiddenField(f))
-		assert.NotContains(t, html, `<div class="form-field">`)
-		assert.NotContains(t, html, `<label`)
+		doc := htmlDoc(t, html)
+		assert.Zero(t, doc.Find(`div.form-field`).Length())
+		assert.Zero(t, doc.Find("label").Length())
 	})
 
 	t.Run("custom_attrs_nil", func(t *testing.T) {
@@ -618,7 +715,8 @@ func TestHiddenField(t *testing.T) {
 		f.Value = "token"
 		f.Attrs = nil
 		html := renderToString(t, HiddenField(f))
-		assert.NotContains(t, html, "data-custom")
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "", doc.Find(`input[type="hidden"]`).AttrOr("data-custom", ""))
 	})
 
 	t.Run("custom_attrs", func(t *testing.T) {
@@ -626,7 +724,8 @@ func TestHiddenField(t *testing.T) {
 		f.Value = "token"
 		f.Attrs = map[string]any{"data-request-id": "abc123"}
 		html := renderToString(t, HiddenField(f))
-		assert.Contains(t, html, `data-request-id="abc123"`)
+		doc := htmlDoc(t, html)
+		assert.Equal(t, "abc123", doc.Find(`input[type="hidden"]`).AttrOr("data-request-id", ""))
 	})
 }
 
@@ -647,8 +746,9 @@ func TestErrorSummary(t *testing.T) {
 		_ = fs.SetData(url.Values{"name": {"test"}})
 		fs.AddFormError("Something went wrong")
 		html := renderToString(t, ErrorSummary(fs))
-		assert.Contains(t, html, `<div class="form-errors" role="alert">`)
-		assert.Contains(t, html, `<li>Something went wrong</li>`)
+		doc := htmlDoc(t, html)
+		assert.NotZero(t, doc.Find(`div.form-errors[role="alert"]`).Length())
+		assert.Equal(t, "Something went wrong", doc.Find("li").Text())
 	})
 
 	t.Run("multiple_errors", func(t *testing.T) {
@@ -658,8 +758,11 @@ func TestErrorSummary(t *testing.T) {
 		fs.AddFormError("First error")
 		fs.AddFormError("Second error")
 		html := renderToString(t, ErrorSummary(fs))
-		assert.Contains(t, html, `<li>First error</li>`)
-		assert.Contains(t, html, `<li>Second error</li>`)
+		doc := htmlDoc(t, html)
+		items := doc.Find("li")
+		assert.Equal(t, 2, items.Length())
+		assert.Equal(t, "First error", items.First().Text())
+		assert.Equal(t, "Second error", items.Last().Text())
 	})
 
 	t.Run("structure", func(t *testing.T) {
@@ -668,9 +771,9 @@ func TestErrorSummary(t *testing.T) {
 		_ = fs.SetData(url.Values{"name": {"test"}})
 		fs.AddFormError("An error occurred")
 		html := renderToString(t, ErrorSummary(fs))
-		assert.Contains(t, html, `<p>Please fix the following errors:</p>`)
-		assert.Contains(t, html, `<ul>`)
-		assert.Contains(t, html, `</ul>`)
+		doc := htmlDoc(t, html)
+		assert.Contains(t, doc.Find("p").Text(), "Please fix the following errors:")
+		assert.NotZero(t, doc.Find("ul").Length())
 	})
 
 	t.Run("no_errors_after_submit_with_data", func(t *testing.T) {
@@ -688,72 +791,83 @@ func TestInvalidField(t *testing.T) {
 
 	t.Run("FieldWrapper_renders_error_block", func(t *testing.T) {
 		html := renderToString(t, FieldWrapper(invalid))
-		assert.Contains(t, html, "Invalid form field")
-		assert.Contains(t, html, `background:#fff3cd`)
-		assert.Contains(t, html, `border:2px dashed #dc3545`)
-		assert.NotContains(t, html, `<input`)
-		assert.NotContains(t, html, `<label`)
+		doc := htmlDoc(t, html)
+		assert.Contains(t, doc.Text(), "Invalid form field")
+		assert.Contains(t, doc.Find("[style]").AttrOr("style", ""), "background:#fff3cd")
+		assert.Contains(t, doc.Find("[style]").AttrOr("style", ""), "border:2px dashed #dc3545")
+		assert.Zero(t, doc.Find("input").Length())
+		assert.Zero(t, doc.Find("label").Length())
 	})
 
 	t.Run("FieldWrapper_valid_field_renders_normally", func(t *testing.T) {
 		f := formwerk.Field{Name: "test", Type: "text", Label: "Test"}
 		html := renderToString(t, FieldWrapper(f))
-		assert.NotContains(t, html, "Invalid form field")
-		assert.Contains(t, html, `<div class="form-field">`)
+		doc := htmlDoc(t, html)
+		assert.NotContains(t, doc.Text(), "Invalid form field")
+		assert.NotZero(t, doc.Find(`div.form-field`).Length())
 	})
 
 	t.Run("TextField_renders_error_block", func(t *testing.T) {
 		html := renderToString(t, TextField(invalid))
-		assert.Contains(t, html, "Invalid form field")
-		assert.NotContains(t, html, `<input type="text"`)
+		doc := htmlDoc(t, html)
+		assert.Contains(t, doc.Text(), "Invalid form field")
+		assert.Zero(t, doc.Find(`input[type="text"]`).Length())
 	})
 
 	t.Run("EmailField_renders_error_block", func(t *testing.T) {
 		html := renderToString(t, EmailField(invalid))
-		assert.Contains(t, html, "Invalid form field")
-		assert.NotContains(t, html, `<input type="email"`)
+		doc := htmlDoc(t, html)
+		assert.Contains(t, doc.Text(), "Invalid form field")
+		assert.Zero(t, doc.Find(`input[type="email"]`).Length())
 	})
 
 	t.Run("PasswordField_renders_error_block", func(t *testing.T) {
 		html := renderToString(t, PasswordField(invalid))
-		assert.Contains(t, html, "Invalid form field")
-		assert.NotContains(t, html, `<input type="password"`)
+		doc := htmlDoc(t, html)
+		assert.Contains(t, doc.Text(), "Invalid form field")
+		assert.Zero(t, doc.Find(`input[type="password"]`).Length())
 	})
 
 	t.Run("NumberField_renders_error_block", func(t *testing.T) {
 		html := renderToString(t, NumberField(invalid))
-		assert.Contains(t, html, "Invalid form field")
-		assert.NotContains(t, html, `<input type="number"`)
+		doc := htmlDoc(t, html)
+		assert.Contains(t, doc.Text(), "Invalid form field")
+		assert.Zero(t, doc.Find(`input[type="number"]`).Length())
 	})
 
 	t.Run("DateField_renders_error_block", func(t *testing.T) {
 		html := renderToString(t, DateField(invalid))
-		assert.Contains(t, html, "Invalid form field")
-		assert.NotContains(t, html, `<input type="date"`)
+		doc := htmlDoc(t, html)
+		assert.Contains(t, doc.Text(), "Invalid form field")
+		assert.Zero(t, doc.Find(`input[type="date"]`).Length())
 	})
 
 	t.Run("SelectField_renders_error_block", func(t *testing.T) {
 		html := renderToString(t, SelectField(invalid))
-		assert.Contains(t, html, "Invalid form field")
-		assert.NotContains(t, html, `<select`)
+		doc := htmlDoc(t, html)
+		assert.Contains(t, doc.Text(), "Invalid form field")
+		assert.Zero(t, doc.Find("select").Length())
 	})
 
 	t.Run("TextareaField_renders_error_block", func(t *testing.T) {
 		html := renderToString(t, TextareaField(invalid))
-		assert.Contains(t, html, "Invalid form field")
-		assert.NotContains(t, html, `<textarea`)
+		doc := htmlDoc(t, html)
+		assert.Contains(t, doc.Text(), "Invalid form field")
+		assert.Zero(t, doc.Find("textarea").Length())
 	})
 
 	t.Run("CheckboxField_renders_error_block", func(t *testing.T) {
 		html := renderToString(t, CheckboxField(invalid))
-		assert.Contains(t, html, "Invalid form field")
-		assert.NotContains(t, html, `<input type="checkbox"`)
+		doc := htmlDoc(t, html)
+		assert.Contains(t, doc.Text(), "Invalid form field")
+		assert.Zero(t, doc.Find(`input[type="checkbox"]`).Length())
 	})
 
 	t.Run("FileField_renders_error_block", func(t *testing.T) {
 		html := renderToString(t, FileField(invalid))
-		assert.Contains(t, html, "Invalid form field")
-		assert.NotContains(t, html, `<input type="file"`)
+		doc := htmlDoc(t, html)
+		assert.Contains(t, doc.Text(), "Invalid form field")
+		assert.Zero(t, doc.Find(`input[type="file"]`).Length())
 	})
 
 	t.Run("HiddenField_renders_nothing", func(t *testing.T) {
@@ -761,4 +875,3 @@ func TestInvalidField(t *testing.T) {
 		assert.Empty(t, html)
 	})
 }
-
