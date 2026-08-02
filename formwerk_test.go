@@ -551,13 +551,12 @@ func TestFieldSetFrom(t *testing.T) {
 		assert.False(t, fs.Valid())
 	})
 
-	t.Run("pointer_type", func(t *testing.T) {
+	t.Run("pointer_type_rejected", func(t *testing.T) {
 		fs, err := FieldSetFrom[*pointerForm](nil)
 
-		assert.NoError(t, err)
-		f, ok := fs.Field("name")
-		assert.True(t, ok)
-		assert.Equal(t, "name", f.Name)
+		assert.Error(t, err)
+		assert.NotNil(t, fs)
+		assert.Empty(t, fs.Fields())
 	})
 
 	t.Run("non_struct_type_returns_empty", func(t *testing.T) {
@@ -931,7 +930,7 @@ func TestReflectStructType(t *testing.T) {
 
 	t.Run("struct_pointer", func(t *testing.T) {
 		rt := reflectStructType(&testStruct{})
-		assert.NotNil(t, rt)
+		assert.Nil(t, rt)
 	})
 
 	t.Run("non_struct", func(t *testing.T) {

@@ -1,9 +1,11 @@
 package formwerk
 
 import (
+	"errors"
 	"mime/multipart"
 	"net/url"
 	"reflect"
+	"slices"
 )
 
 type FieldSet[T any] struct {
@@ -22,7 +24,10 @@ func NewFieldSet[T any]() *FieldSet[T] {
 }
 
 func (fs *FieldSet[T]) Add(f Field) {
-	fs.order = append(fs.order, f.Name)
+	if !slices.Contains(fs.order, f.Name) {
+		fs.order = append(fs.order, f.Name)
+	}
+
 	fs.fields[f.Name] = f
 	if f.Type == "file" {
 		fs.encoding = "multipart/form-data"
@@ -196,12 +201,20 @@ func (fs *FieldSet[T]) HasErrors() bool {
 	return !fs.Valid()
 }
 
+// errPointerType is returned by FieldSetFrom when T is a pointer type.
+var errPointerType = errors.New("form type cannot be a pointer")
+
 // FieldSetFrom can take nil as values to construct empty FieldSet.
 func FieldSetFrom[T any](values url.Values) (*FieldSet[T], error) {
 	var t T
 	fs := NewFieldSet[T]()
 
-	rt := reflectStructType(t)
+	rt := reflect.TypeOf(t)
+	if rt != nil && rt.Kind() == reflect.Pointer {
+		return fs, errPointerType
+	}
+
+	rt = reflectStructType(t)
 	if rt == nil {
 		return fs, nil
 	}
@@ -227,10 +240,7 @@ func FieldSetFrom[T any](values url.Values) (*FieldSet[T], error) {
 
 func reflectStructType(t any) reflect.Type {
 	rt := reflect.TypeOf(t)
-	if rt.Kind() == reflect.Pointer {
-		rt = rt.Elem()
-	}
-	if rt.Kind() != reflect.Struct {
+	if rt == nil || rt.Kind() != reflect.Struct {
 		return nil
 	}
 	return rt
