@@ -7,20 +7,26 @@ import (
 	"github.com/kron4eg/formwerk"
 )
 
-templ fieldWrapper(fs formwerk.Field) {
-	<div class="form-field">
-		{ children... }
-		if fs.HelpText != "" {
-			<p class="form-help" id={ fs.Name + "-help" }>{ fs.HelpText }</p>
-		}
-		for _, err := range fs.Errors {
-			<p class="form-error" id={ fs.Name + "-error" } role="alert">{ err }</p>
-		}
-	</div>
+templ FieldWrapper(fs formwerk.Field) {
+	if !fs.IsValid() {
+		<div class="form-field" style="background:#fff3cd;padding:1em;border:2px dashed #dc3545;border-radius:4px">
+			<strong>Invalid form field</strong>
+		</div>
+	} else {
+		<div class="form-field">
+			{ children... }
+			if fs.HelpText != "" {
+				<p class="form-help" id={ fs.Name + "-help" }>{ fs.HelpText }</p>
+			}
+			for _, err := range fs.Errors {
+				<p class="form-error" id={ fs.Name + "-error" } role="alert">{ err }</p>
+			}
+		</div>
+	}
 }
 
 templ TextField(fs formwerk.Field) {
-	@fieldWrapper(fs) {
+	@FieldWrapper(fs) {
 		if fs.Label != "" {
 			<label for={ fs.Name }>{ fs.Label }</label>
 		}
@@ -63,7 +69,7 @@ templ TextField(fs formwerk.Field) {
 }
 
 templ EmailField(fs formwerk.Field) {
-	@fieldWrapper(fs) {
+	@FieldWrapper(fs) {
 		if fs.Label != "" {
 			<label for={ fs.Name }>{ fs.Label }</label>
 		}
@@ -106,7 +112,7 @@ templ EmailField(fs formwerk.Field) {
 }
 
 templ PasswordField(fs formwerk.Field) {
-	@fieldWrapper(fs) {
+	@FieldWrapper(fs) {
 		if fs.Label != "" {
 			<label for={ fs.Name }>{ fs.Label }</label>
 		}
@@ -148,7 +154,7 @@ templ PasswordField(fs formwerk.Field) {
 }
 
 templ NumberField(fs formwerk.Field) {
-	@fieldWrapper(fs) {
+	@FieldWrapper(fs) {
 		if fs.Label != "" {
 			<label for={ fs.Name }>{ fs.Label }</label>
 		}
@@ -191,7 +197,7 @@ templ NumberField(fs formwerk.Field) {
 }
 
 templ DateField(fs formwerk.Field) {
-	@fieldWrapper(fs) {
+	@FieldWrapper(fs) {
 		if fs.Label != "" {
 			<label for={ fs.Name }>{ fs.Label }</label>
 		}
@@ -225,7 +231,7 @@ templ DateField(fs formwerk.Field) {
 }
 
 templ SelectField(fs formwerk.Field) {
-	@fieldWrapper(fs) {
+	@FieldWrapper(fs) {
 		if fs.Label != "" {
 			<label for={ fs.Name }>{ fs.Label }</label>
 		}
@@ -255,7 +261,7 @@ templ SelectField(fs formwerk.Field) {
 }
 
 templ TextareaField(fs formwerk.Field) {
-	@fieldWrapper(fs) {
+	@FieldWrapper(fs) {
 		if fs.Label != "" {
 			<label for={ fs.Name }>{ fs.Label }</label>
 		}
@@ -287,7 +293,7 @@ templ TextareaField(fs formwerk.Field) {
 }
 
 templ CheckboxField(fs formwerk.Field) {
-	@fieldWrapper(fs) {
+	@FieldWrapper(fs) {
 		<div class="form-field-checkbox">
 			<input
 				type="checkbox"
@@ -315,7 +321,7 @@ templ CheckboxField(fs formwerk.Field) {
 }
 
 templ FileField(fs formwerk.Field) {
-	@fieldWrapper(fs) {
+	@FieldWrapper(fs) {
 		if fs.Label != "" {
 			<label for={ fs.Name }>{ fs.Label }</label>
 		}
@@ -345,12 +351,14 @@ templ FileField(fs formwerk.Field) {
 }
 
 templ HiddenField(fs formwerk.Field) {
-	<input
-		type="hidden"
-		name={ fs.Name }
-		value={ fs.Value }
-		if fs.Attrs != nil {
-			{ templ.Attributes(fs.Attrs)... }
-		}
-	/>
+	if fs.IsValid() {
+		<input
+			type="hidden"
+			name={ fs.Name }
+			value={ fs.Value }
+			if fs.Attrs != nil {
+				{ templ.Attributes(fs.Attrs)... }
+			}
+		/>
+	}
 }

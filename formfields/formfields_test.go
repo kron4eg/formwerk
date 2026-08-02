@@ -683,3 +683,82 @@ func TestErrorSummary(t *testing.T) {
 	})
 }
 
+func TestInvalidField(t *testing.T) {
+	invalid := formwerk.InvalidField
+
+	t.Run("FieldWrapper_renders_error_block", func(t *testing.T) {
+		html := renderToString(t, FieldWrapper(invalid))
+		assert.Contains(t, html, "Invalid form field")
+		assert.Contains(t, html, `background:#fff3cd`)
+		assert.Contains(t, html, `border:2px dashed #dc3545`)
+		assert.NotContains(t, html, `<input`)
+		assert.NotContains(t, html, `<label`)
+	})
+
+	t.Run("FieldWrapper_valid_field_renders_normally", func(t *testing.T) {
+		f := formwerk.Field{Name: "test", Type: "text", Label: "Test"}
+		html := renderToString(t, FieldWrapper(f))
+		assert.NotContains(t, html, "Invalid form field")
+		assert.Contains(t, html, `<div class="form-field">`)
+	})
+
+	t.Run("TextField_renders_error_block", func(t *testing.T) {
+		html := renderToString(t, TextField(invalid))
+		assert.Contains(t, html, "Invalid form field")
+		assert.NotContains(t, html, `<input type="text"`)
+	})
+
+	t.Run("EmailField_renders_error_block", func(t *testing.T) {
+		html := renderToString(t, EmailField(invalid))
+		assert.Contains(t, html, "Invalid form field")
+		assert.NotContains(t, html, `<input type="email"`)
+	})
+
+	t.Run("PasswordField_renders_error_block", func(t *testing.T) {
+		html := renderToString(t, PasswordField(invalid))
+		assert.Contains(t, html, "Invalid form field")
+		assert.NotContains(t, html, `<input type="password"`)
+	})
+
+	t.Run("NumberField_renders_error_block", func(t *testing.T) {
+		html := renderToString(t, NumberField(invalid))
+		assert.Contains(t, html, "Invalid form field")
+		assert.NotContains(t, html, `<input type="number"`)
+	})
+
+	t.Run("DateField_renders_error_block", func(t *testing.T) {
+		html := renderToString(t, DateField(invalid))
+		assert.Contains(t, html, "Invalid form field")
+		assert.NotContains(t, html, `<input type="date"`)
+	})
+
+	t.Run("SelectField_renders_error_block", func(t *testing.T) {
+		html := renderToString(t, SelectField(invalid))
+		assert.Contains(t, html, "Invalid form field")
+		assert.NotContains(t, html, `<select`)
+	})
+
+	t.Run("TextareaField_renders_error_block", func(t *testing.T) {
+		html := renderToString(t, TextareaField(invalid))
+		assert.Contains(t, html, "Invalid form field")
+		assert.NotContains(t, html, `<textarea`)
+	})
+
+	t.Run("CheckboxField_renders_error_block", func(t *testing.T) {
+		html := renderToString(t, CheckboxField(invalid))
+		assert.Contains(t, html, "Invalid form field")
+		assert.NotContains(t, html, `<input type="checkbox"`)
+	})
+
+	t.Run("FileField_renders_error_block", func(t *testing.T) {
+		html := renderToString(t, FileField(invalid))
+		assert.Contains(t, html, "Invalid form field")
+		assert.NotContains(t, html, `<input type="file"`)
+	})
+
+	t.Run("HiddenField_renders_nothing", func(t *testing.T) {
+		html := renderToString(t, HiddenField(invalid))
+		assert.Empty(t, html)
+	})
+}
+
