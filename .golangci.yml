@@ -7,3 +7,9 @@ linters:
     - nlreturn
     - wsl
     - funlen
+formatters:
+  enable:
+    - gofumpt
+  settings:
+    gofumpt:
+      extra-rules: true
