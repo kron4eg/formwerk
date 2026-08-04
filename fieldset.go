@@ -71,7 +71,7 @@ func (fs *FieldSet[T]) FieldFor(fieldPtr any) Field {
 	return field
 }
 
-func (fs *FieldSet[T]) AddFieldError(name string, err string) {
+func (fs *FieldSet[T]) AddFieldError(name, err string) {
 	f, ok := fs.fields[name]
 	if !ok {
 		return

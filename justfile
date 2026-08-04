@@ -27,3 +27,6 @@ lint:
 tidy:
     go mod tidy
     go mod tidy -C formfields
+
+fmt:
+    gofumpt -l -w -extra .
