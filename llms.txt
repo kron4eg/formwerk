@@ -1,0 +1,366 @@
+# formwerk
+
+Server-side HTML form management for Go — build field definitions from struct tags, decode
+`url.Values`, run validation, and collect errors in one call.
+
+## Module path
+
+`github.com/kron4eg/formwerk`
+
+Submodule for templ-based rendering: `github.com/kron4eg/formwerk/formfields` (separate go.mod,
+depends on parent via `replace` directive; real users use `go get` on the tag).
+
+## Quick start
+
+```go
+import "github.com/kron4eg/formwerk"
+
+type LoginForm struct {
+    Email    string `form:"email"    field:"type=email,label=Email" validate:"required,email"`
+    Password string `form:"password" field:"type=password,label=Password" validate:"required,min=8"`
+}
+
+// Handler — pass nil to FieldSetFrom for an empty (unsubmitted) FieldSet.
+func handler(w http.ResponseWriter, r *http.Request) {
+    r.ParseForm()
+    fs, err := formwerk.FieldSetFrom[LoginForm](r.PostForm) // nil for GET
+    if err != nil { /* decode or validation failed */ }
+    if fs.Valid() {
+        // fs.Form is the decoded, validated struct
+        redirect(w, r, "/success")
+        return
+    }
+    // render: fs.Fields(), fs.Field("name"), fs.FieldFor(&fs.Form.Email), fs.Errors()
+}
+```
+
+## Primary workflow
+
+1. Define a struct with `form`, `field`, and `validate` tags.
+2. Call `formwerk.FieldSetFrom[T](values)` — pass `nil` for a fresh form (GET), or
+   `r.PostForm` for submission (POST).
+3. Check `fs.Valid()` — true means decode + validation succeeded, `fs.Form` is ready to use.
+4. Otherwise, `fs.Fields()` returns `[]Field` with errors populated; re-render the form.
+
+`FieldSetFrom[T]` where `T` is a pointer type returns an error ("form type cannot be a pointer").
+Non-struct `T` returns an empty `FieldSet` without error.
+
+## Full API reference
+
+### Field struct (field.go)
+
+```go
+type Field struct {
+    Name         string                  // form field name
+    Type         string                  // HTML input type (default "text")
+    Label        string                  // human-readable label
+    Value        string                  // first submitted value
+    Values       []string                // all submitted values
+    Errors       []string                // validation error messages
+    FileHeaders  []*multipart.FileHeader // file uploads from multipart form
+    Placeholder  string
+    HelpText     string
+    Autocomplete string
+    Options      []Option
+    Rows         int
+    Multiple     bool
+    Accept       string
+    Min          string
+    Max          string
+    Step         string
+    Pattern      string
+    Attrs        map[string]any          // custom HTML attributes
+    Required     bool
+}
+
+type Option struct {
+    Value string
+    Label string
+}
+```
+
+### Field methods
+
+| Method | Signature | Description |
+|--------|-----------|-------------|
+| `NewField` | `func NewField(typ, name, label string) *Field` | Construct a new field |
+| `IsValid` | `func (f Field) IsValid() bool` | True when `Name != ""` |
+| `HasErrors` | `func (f *Field) HasErrors() bool` | True when `len(Errors) > 0` |
+| `AddError` | `func (f *Field) AddError(msg string)` | Append an error message |
+
+### Sentinel
+
+```go
+var InvalidField Field // zero-value; Field() and FieldFor() return this on lookup failure
+```
+
+Always check `field.IsValid()` before using a field returned from `Field()` or `FieldFor()`.
+
+### FieldSet[T] struct and methods (fieldset.go)
+
+```go
+type FieldSet[T any] struct {
+    Form T // decoded and validated struct (only valid when fs.Valid() == true)
+    // unexported: fields map, order, submitted, encoding, errors
+}
+```
+
+| Constructor / Method | Signature |
+|----------------------|-----------|
+| `NewFieldSet` | `func NewFieldSet[T any]() *FieldSet[T]` |
+| `FieldSetFrom` | `func FieldSetFrom[T any](values url.Values) (*FieldSet[T], error)` |
+| `Add` | `func (fs *FieldSet[T]) Add(f Field)` |
+| `Field` | `func (fs *FieldSet[T]) Field(name string) Field` |
+| `FieldFor` | `func (fs *FieldSet[T]) FieldFor(fieldPtr any) Field` |
+| `Fields` | `func (fs *FieldSet[T]) Fields() []Field` |
+| `Valid` | `func (fs *FieldSet[T]) Valid() bool` |
+| `Submitted` | `func (fs *FieldSet[T]) Submitted() bool` |
+| `Errors` | `func (fs *FieldSet[T]) Errors() []string` |
+| `HasErrors` | `func (fs *FieldSet[T]) HasErrors() bool` |
+| `AddFormError` | `func (fs *FieldSet[T]) AddFormError(msg string)` |
+| `AddFieldError` | `func (fs *FieldSet[T]) AddFieldError(name, err string)` |
+| `SetData` | `func (fs *FieldSet[T]) SetData(values url.Values) error` |
+| `SetMultipartData` | `func (fs *FieldSet[T]) SetMultipartData(form *multipart.Form) error` |
+| `Encoding` | `func (fs *FieldSet[T]) Encoding() string` |
+
+### FieldLookup details
+
+- `Field(name)` — lookup by form field name string (the value of the `form` tag).
+  Returns `InvalidField` if not found.
+- `FieldFor(fieldPtr)` — lookup by pointer to a struct field within `fs.Form`.
+  Pass `&fs.Form.Email`. Returns `InvalidField` on nil, non-pointer, pointer not belonging
+  to the form struct, or `form:"-"` fields. Compiler-verified — no string literals.
+
+### SetData internals
+
+Called by `FieldSetFrom` when `values` is non-nil. Sets `submitted = true`, decodes
+`url.Values` into `fs.Form` via `Decode[T]`, copies field values from `url.Values` into
+each `Field.Value`/`Values`, runs `Validate`, and maps validation errors to fields via
+`MapValidationErrors`. Clears previous errors before each cycle.
+
+On decode failure: adds a form-level error and returns the error. On validation
+failure: `submitted` is true and field errors are populated; `Valid()` returns false.
+
+### SetMultipartData internals
+
+For multipart file uploads. Decodes form values from `multipart.Form.Value`, populates
+`Field.FileHeaders` from `multipart.Form.File[name]`, writes uploaded filenames into the
+decoded struct (`string` fields get the first filename; `[]string` fields get all),
+validates, maps errors. If decode fails, returns error immediately without setting
+`submitted = true`.
+
+A `Field` with `Type == "file"` automatically sets `fs.encoding` to
+`"multipart/form-data"`. Use `fs.Encoding()` in the `enctype` attribute of your form.
+
+### Package-level helpers (helpers.go)
+
+```go
+func Decode[T any](values url.Values) (T, error)
+func Validate(val any) error
+```
+
+Uses singletons of `github.com/go-playground/form/v4.Decoder` and
+`github.com/go-playground/validator/v10.Validate`. Not configurable via the public API.
+
+### Validation error mapping (mapping.go)
+
+```go
+func MapValidationErrors[T any](fieldset *FieldSet[T], data any, err error) bool
+```
+
+Returns true if validation errors were mapped. Populates `Field.Errors` with
+human-readable messages (see validation messages table below).
+
+## Struct tag reference
+
+Three tag keys:
+
+### `form` — field name (required)
+
+```
+form:"fieldname"   → maps struct field to form field "fieldname"
+form:"-"           → skip this field entirely
+```
+
+Fields without a `form` tag are skipped.
+
+### `field` — rendering hints
+
+Comma-separated `key=value` pairs. Boolean keys (e.g. `multiple`) need no value.
+
+| Key | Type | Example | Sets Field property |
+|-----|------|---------|---------------------|
+| `type` | string | `type=email` | `Type` |
+| `label` | string | `label=Email Address` | `Label` |
+| `placeholder` | string | `placeholder=you@example.com` | `Placeholder` |
+| `help` | string | `help=We never share it` | `HelpText` |
+| `autocomplete` | string | `autocomplete=off` | `Autocomplete` |
+| `options` | special | `options=us:United States\|de:Germany` | `Options` (pipe-separated `value:label` pairs) |
+| `rows` | int | `rows=5` | `Rows` |
+| `accept` | string | `accept=image/*` | `Accept` |
+| `min` | string | `min=1` | `Min` |
+| `max` | string | `max=100` | `Max` |
+| `step` | string | `step=2` | `Step` |
+| `pattern` | string | `pattern=[A-Z]+` | `Pattern` |
+| `multiple` | bool | `multiple` (or `multiple=false`) | `Multiple` |
+
+Options format: `options=val1:Label 1|val2:Label 2|val3:Label 3`. Parts without a colon
+are silently skipped.
+
+Unknown `field` tag keys are silently ignored.
+
+### `validate` — validation rules
+
+Standard `github.com/go-playground/validator/v10` rules. The library checks for the
+`required` keyword to set `Field.Required = true`.
+
+## Validation error messages
+
+| Validator tag | Message |
+|---------------|---------|
+| `required` | `This field is required` |
+| `min` | `Must be at least <param>` |
+| `max` | `Must be at most <param>` |
+| `len` | `Must be exactly <param> characters` |
+| `email` | `Must be a valid email address` |
+| `url` | `Must be a valid URL` |
+| `eqfield` | `Must match <param>` |
+| any other | `Failed validation: <tag>` |
+
+## Complete struct example
+
+```go
+type SignupForm struct {
+    Name     string   `form:"name"     field:"type=text,label=Full Name"                  validate:"required,min=2"`
+    Email    string   `form:"email"    field:"type=email,label=Email,placeholder=you@ex.co" validate:"required,email"`
+    Age      int      `form:"age"      field:"type=number,label=Age,min=18,max=120"         validate:"min=18"`
+    Country  string   `form:"country"  field:"type=select,label=Country,options=us:US\|de:Germany\|jp:Japan" validate:"required"`
+    Bio      string   `form:"bio"      field:"type=textarea,label=Bio,rows=5"`
+    Avatar   string   `form:"avatar"   field:"type=file,accept=image/*"                     validate:"required"`
+    Tags     []string `form:"tags"     field:"type=select,multiple,options=go:Go\|rust:Rust"`
+    Subscribe bool    `form:"subscribe" field:"type=checkbox,label=Subscribe to newsletter"`
+    Token    string   `form:"token"    field:"type=hidden"`
+    Website  string   `form:"website"  field:"type=url"                                     validate:"url"`
+    Skipped  string   `form:"-"`        // skipped
+    NoTag    string                     // skipped
+}
+```
+
+## File uploads — full example
+
+```go
+// Single file
+type UploadForm struct {
+    Name   string `form:"name"   field:"type=text,label=Name"          validate:"required"`
+    Avatar string `form:"avatar" field:"type=file,accept=.png,.jpg"    validate:"required"`
+}
+
+func uploadHandler(w http.ResponseWriter, r *http.Request) {
+    r.ParseMultipartForm(10 << 20) // 10 MB
+    fs := formwerk.NewFieldSet[UploadForm]()
+    fs.Add(formwerk.Field{Name: "name", Type: "text"})
+    fs.Add(formwerk.Field{Name: "avatar", Type: "file", Accept: ".png,.jpg"})
+    if err := fs.SetMultipartData(r.MultipartForm); err != nil {
+        // handle error
+        return
+    }
+    if fs.Valid() {
+        // fs.Form.Avatar == "photo.jpg" (filename)
+        fh := fs.Field("avatar").FileHeaders[0]
+        f, _ := fh.Open()
+        // read f...
+    }
+}
+
+// Multiple files — use []string in the struct
+type GalleryForm struct {
+    Title  string   `form:"title" field:"type=text" validate:"required"`
+    Photos []string `form:"photos" field:"type=file,multiple,accept=image/*"`
+}
+// fs.Form.Photos == []string{"img1.jpg", "img2.jpg"}
+```
+
+## Submodule: formfields (templ-based HTML rendering)
+
+Import: `"github.com/kron4eg/formwerk/formfields"`
+
+All components take a `formwerk.Field` and return `templ.Component`.
+
+| Component | HTML output |
+|-----------|-------------|
+| `FieldWrapper(fs formwerk.Field)` | Wrapper `<div>` with help text and error `<p>` elements. Renders an "Invalid form field" error block for invalid fields. |
+| `TextField(fs formwerk.Field)` | `<input type="text">` |
+| `EmailField(fs formwerk.Field)` | `<input type="email">` |
+| `PasswordField(fs formwerk.Field)` | `<input type="password">` (no value attr) |
+| `NumberField(fs formwerk.Field)` | `<input type="number">` |
+| `DateField(fs formwerk.Field)` | `<input type="date">` |
+| `SelectField(fs formwerk.Field)` | `<select>` with `<option>` children (supports single/multiple) |
+| `TextareaField(fs formwerk.Field)` | `<textarea>` with `rows` |
+| `CheckboxField(fs formwerk.Field)` | `<input type="checkbox" value="true">` (label after input) |
+| `FileField(fs formwerk.Field)` | `<input type="file">` (no value attr; supports `multiple`, `accept`) |
+| `HiddenField(fs formwerk.Field)` | `<input type="hidden">` (no wrapper, no label, no errors; renders nothing for invalid fields) |
+| `ErrorSummary[T any](fs *formwerk.FieldSet[T])` | `<div class="form-errors">` with form-level error list; only rendered when `fs.Submitted() && fs.HasErrors()` |
+
+All input components (except HiddenField) render `aria-invalid="true"` and
+`aria-describedby` linking to error `<p>` elements when errors exist. Custom attributes
+are supported via `Field.Attrs` (`map[string]any`).
+
+### templ usage
+
+```templ
+package pages
+
+import (
+    "github.com/kron4eg/formwerk"
+    "github.com/kron4eg/formwerk/formfields"
+)
+
+templ LoginPage(fs *formwerk.FieldSet[LoginForm]) {
+    @formfields.ErrorSummary(fs)
+    <form method="post" enctype={ fs.Encoding() }>
+        @formfields.EmailField(fs.FieldFor(&fs.Form.Email))
+        @formfields.PasswordField(fs.FieldFor(&fs.Form.Password))
+        @formfields.SelectField(fs.FieldFor(&fs.Form.Country))
+        <button type="submit">Login</button>
+    </form>
+}
+```
+
+Use `FieldFor` with `&fs.Form.FieldName` for compile-time type safety — no string
+literals.
+
+## Low-level API (manual FieldSet construction)
+
+```go
+fs := formwerk.NewFieldSet[LoginForm]()
+fs.Add(formwerk.Field{Name: "email", Type: "email", Label: "Email", Required: true})
+fs.Add(formwerk.Field{Name: "password", Type: "password", Label: "Password", Required: true})
+if r.FormValue("email") != "" {
+    fs.SetData(r.PostForm)
+}
+if fs.Valid() {
+    // use fs.Form
+}
+```
+
+## Go version and features
+
+- Requires Go 1.26.5+
+- Uses `strings.SplitSeq`, `errors.AsType` (Go 1.23+), `reflect.Type.Fields()` iterator (Go 1.22)
+- Do not backport to pre-1.23 constructs or downgrade the `go` directive
+
+## Dependencies
+
+Root module:
+- `github.com/go-playground/form/v4` — `form` struct tag decoding
+- `github.com/go-playground/validator/v10` — `validate` struct tag validation
+- `github.com/stretchr/testify` — testing
+
+Submodule:
+- `github.com/a-h/templ` — HTML template engine
+- `github.com/kron4eg/formwerk` — core form management
+- `github.com/kron4eg/formwerk/formfields` — separate Go module with templ-based rendering
+
+## License
+
+Apache 2.0
