@@ -7,6 +7,8 @@ import (
 	"github.com/kron4eg/formwerk"
 )
 
+// FieldWrapper wraps a form field in a container div with help text and
+// error messages. Use with children to render the field input inside.
 templ FieldWrapper(fs formwerk.Field) {
 	if !fs.IsValid() {
 		<div class="form-field" style="background:#fff3cd;padding:1em;border:2px dashed #dc3545;border-radius:4px">
@@ -25,6 +27,7 @@ templ FieldWrapper(fs formwerk.Field) {
 	}
 }
 
+// TextField renders an HTML text input field.
 templ TextField(fs formwerk.Field) {
 	@FieldWrapper(fs) {
 		if fs.Label != "" {
@@ -68,6 +71,7 @@ templ TextField(fs formwerk.Field) {
 	}
 }
 
+// EmailField renders an HTML email input field.
 templ EmailField(fs formwerk.Field) {
 	@FieldWrapper(fs) {
 		if fs.Label != "" {
@@ -111,6 +115,7 @@ templ EmailField(fs formwerk.Field) {
 	}
 }
 
+// PasswordField renders an HTML password input field.
 templ PasswordField(fs formwerk.Field) {
 	@FieldWrapper(fs) {
 		if fs.Label != "" {
@@ -153,6 +158,7 @@ templ PasswordField(fs formwerk.Field) {
 	}
 }
 
+// NumberField renders an HTML number input field.
 templ NumberField(fs formwerk.Field) {
 	@FieldWrapper(fs) {
 		if fs.Label != "" {
@@ -196,6 +202,7 @@ templ NumberField(fs formwerk.Field) {
 	}
 }
 
+// DateField renders an HTML date input field.
 templ DateField(fs formwerk.Field) {
 	@FieldWrapper(fs) {
 		if fs.Label != "" {
@@ -230,6 +237,7 @@ templ DateField(fs formwerk.Field) {
 	}
 }
 
+// SelectField renders an HTML select dropdown with options.
 templ SelectField(fs formwerk.Field) {
 	@FieldWrapper(fs) {
 		if fs.Label != "" {
@@ -260,6 +268,7 @@ templ SelectField(fs formwerk.Field) {
 	}
 }
 
+// TextareaField renders an HTML textarea input field.
 templ TextareaField(fs formwerk.Field) {
 	@FieldWrapper(fs) {
 		if fs.Label != "" {
@@ -292,6 +301,7 @@ templ TextareaField(fs formwerk.Field) {
 	}
 }
 
+// CheckboxField renders an HTML checkbox input field.
 templ CheckboxField(fs formwerk.Field) {
 	@FieldWrapper(fs) {
 		<div class="form-field-checkbox">
@@ -320,6 +330,7 @@ templ CheckboxField(fs formwerk.Field) {
 	}
 }
 
+// FileField renders an HTML file input field.
 templ FileField(fs formwerk.Field) {
 	@FieldWrapper(fs) {
 		if fs.Label != "" {
@@ -350,6 +361,7 @@ templ FileField(fs formwerk.Field) {
 	}
 }
 
+// HiddenField renders an HTML hidden input field.
 templ HiddenField(fs formwerk.Field) {
 	if fs.IsValid() {
 		<input
