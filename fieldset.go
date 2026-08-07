@@ -8,6 +8,8 @@ import (
 	"slices"
 )
 
+// FieldSet is a generic form container that holds field definitions,
+// the decoded form struct, submission state, and form-level errors.
 type FieldSet[T any] struct {
 	Form      T
 	fields    map[string]Field
@@ -17,12 +19,15 @@ type FieldSet[T any] struct {
 	errors    []string
 }
 
+// NewFieldSet creates an empty FieldSet for the given type parameter.
 func NewFieldSet[T any]() *FieldSet[T] {
 	return &FieldSet[T]{
 		fields: make(map[string]Field),
 	}
 }
 
+// Add registers a field in the FieldSet. If the field type is "file",
+// the encoding is automatically set to multipart/form-data.
 func (fs *FieldSet[T]) Add(f Field) {
 	if !slices.Contains(fs.order, f.Name) {
 		fs.order = append(fs.order, f.Name)
@@ -34,6 +39,7 @@ func (fs *FieldSet[T]) Add(f Field) {
 	}
 }
 
+// Field returns the field with the given name, or InvalidField if not found.
 func (fs *FieldSet[T]) Field(name string) Field {
 	f, ok := fs.fields[name]
 	if !ok {
@@ -42,6 +48,9 @@ func (fs *FieldSet[T]) Field(name string) Field {
 	return f
 }
 
+// FieldFor returns the Field that corresponds to the given pointer into
+// the decoded Form struct, or InvalidField if the pointer is not a valid
+// struct field.
 func (fs *FieldSet[T]) FieldFor(fieldPtr any) Field {
 	ptrVal := reflect.ValueOf(fieldPtr)
 	if ptrVal.Kind() != reflect.Pointer || ptrVal.IsNil() {
@@ -71,6 +80,8 @@ func (fs *FieldSet[T]) FieldFor(fieldPtr any) Field {
 	return field
 }
 
+// AddFieldError appends a validation error message to the named field.
+// If the field does not exist, the call is silently ignored.
 func (fs *FieldSet[T]) AddFieldError(name, err string) {
 	f, ok := fs.fields[name]
 	if !ok {
@@ -80,6 +91,7 @@ func (fs *FieldSet[T]) AddFieldError(name, err string) {
 	fs.fields[name] = f
 }
 
+// Fields returns all fields in the order they were added.
 func (fs *FieldSet[T]) Fields() []Field {
 	result := make([]Field, 0, len(fs.order))
 	for _, name := range fs.order {
@@ -88,6 +100,8 @@ func (fs *FieldSet[T]) Fields() []Field {
 	return result
 }
 
+// SetData decodes url.Values into the form struct, clears previous errors,
+// copies field values, and re-runs validation. It marks the form as submitted.
 func (fs *FieldSet[T]) SetData(values url.Values) error {
 	fs.submitted = true
 	decoded, err := Decode[T](values)
@@ -117,6 +131,9 @@ func (fs *FieldSet[T]) SetData(values url.Values) error {
 	return errs
 }
 
+// SetMultipartData decodes multipart form data into the form struct,
+// populates file headers on file fields, copies uploaded filenames into
+// the decoded struct, and re-runs validation. It marks the form as submitted.
 func (fs *FieldSet[T]) SetMultipartData(form *multipart.Form) error {
 	decoded, err := Decode[T](url.Values(form.Value))
 	if err != nil {
@@ -191,6 +208,7 @@ func setFieldFileNames(fv reflect.Value, field Field) {
 	}
 }
 
+// Valid reports whether the form has been submitted and has no errors.
 func (fs *FieldSet[T]) Valid() bool {
 	if !fs.submitted {
 		return false
@@ -209,22 +227,28 @@ func (fs *FieldSet[T]) Valid() bool {
 	return true
 }
 
+// Submitted reports whether the form has been submitted.
 func (fs *FieldSet[T]) Submitted() bool {
 	return fs.submitted
 }
 
+// AddFormError appends an error message to the form-level error list.
 func (fs *FieldSet[T]) AddFormError(msg string) {
 	fs.errors = append(fs.errors, msg)
 }
 
+// Errors returns all form-level error messages.
 func (fs *FieldSet[T]) Errors() []string {
 	return fs.errors
 }
 
+// Encoding returns the form encoding type, typically "multipart/form-data"
+// when file fields are present.
 func (fs *FieldSet[T]) Encoding() string {
 	return fs.encoding
 }
 
+// HasErrors reports whether the submitted form has any errors.
 func (fs *FieldSet[T]) HasErrors() bool {
 	if !fs.submitted {
 		return false
@@ -235,7 +259,8 @@ func (fs *FieldSet[T]) HasErrors() bool {
 // errPointerType is returned by FieldSetFrom when T is a pointer type.
 var errPointerType = errors.New("form type cannot be a pointer")
 
-// FieldSetFrom can take nil as values to construct empty FieldSet.
+// FieldSetFrom builds a FieldSet from struct tags of T and, if values is
+// non-empty, decodes and validates the data. Pass nil for an empty FieldSet.
 func FieldSetFrom[T any](values url.Values) (*FieldSet[T], error) {
 	var t T
 	fs := NewFieldSet[T]()

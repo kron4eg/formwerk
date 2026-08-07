@@ -44,6 +44,9 @@ func applyFieldTag(fs *Field, tag string) {
 	}
 }
 
+// MapValidationErrors maps go-playground/validator errors onto the
+// corresponding fields in the FieldSet. It returns true if any errors
+// were mapped.
 func MapValidationErrors[T any](fieldset *FieldSet[T], data any, err error) bool {
 	if err == nil {
 		return false
