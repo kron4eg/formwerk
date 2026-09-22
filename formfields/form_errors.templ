@@ -8,11 +8,13 @@ templ ErrorSummary[T any](fs *formwerk.FieldSet[T]) {
 	if fs.Submitted() && fs.HasErrors() {
 		<div class="form-errors" role="alert">
 			<p>Please fix the following errors:</p>
-			<ul>
-				for _, err := range fs.Errors() {
-					<li>{ err }</li>
-				}
-			</ul>
+			if len(fs.Errors()) > 0 {
+				<ul>
+					for _, err := range fs.Errors() {
+						<li>{ err }</li>
+					}
+				</ul>
+			}
 		</div>
 	}
 }
